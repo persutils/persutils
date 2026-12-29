@@ -9,6 +9,11 @@ app="$HOME/Applications/Monitor.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
 cp "$binary" "$app/Contents/MacOS/Monitor"
+iconset="$scratch/AppIcon.iconset"
+rm -rf "$iconset"
+mkdir -p "$iconset" "$app/Contents/Resources"
+swift icon.swift "$iconset"
+iconutil -c icns -o "$app/Contents/Resources/AppIcon.icns" "$iconset"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -16,6 +21,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <dict>
     <key>CFBundleExecutable</key>
     <string>Monitor</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.github.persutils.monitor</string>
     <key>CFBundleName</key>
