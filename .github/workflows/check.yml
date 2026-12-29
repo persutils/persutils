@@ -27,6 +27,24 @@ jobs:
             { limit = $2 ~ /(^|\/)(AGENTS|CLAUDE)\.md$|(^|\/)\.claude\// ? 200 : 300 }
             $NF >= limit { print $2 ": " $NF " lines, must be under " limit; failed = 1 }
             END { exit failed }'
+      - name: Source rules
+        run: |
+          failed=0
+          report() { echo "$1:"; echo "$2"; failed=1; }
+          if out=$(git grep -n -E 'URLSession|URLRequest|NWConnection|NWListener|CFSocket|socket\(|import Network|https?://' "$HEAD" -- 'monitor/*.swift'); then
+            report "Network code" "$out"
+          fi
+          if out=$(git grep -n -E '(^|[^:])//|/\*' "$HEAD" -- '*.swift' | grep -v 'swift-tools-version'); then
+            report "Code comment" "$out"
+          fi
+          if out=$(git grep -n -E '/(Users|home)/[A-Za-z]' "$HEAD"); then
+            report "Home folder path" "$out"
+          fi
+          if out=$(git grep -n -o -E '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' "$HEAD" |
+            grep -v -E ':(noreply@persutils\.invalid|GH_TOKEN@github\.com)$'); then
+            report "Email address" "$out"
+          fi
+          exit "$failed"
       - name: Commit format
         run: |
           failed=0
