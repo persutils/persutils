@@ -117,8 +117,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func update() {
         let speed = networkSpeed()
         networkMenu.show(down: speed?.down, up: speed?.up)
+        let before = previousTicks
         let cpu = cpuUsed()
-        cpuMenu.record(cpu)
+        if let before, let previousTicks {
+            cpuMenu.record(Calculations.cpuShares(ticks: previousTicks, previous: before))
+        }
         let memory = Memory(host: host)?.percentUsed
         memoryMenu.record(memory)
         item.button?.image = StatusImage.make(

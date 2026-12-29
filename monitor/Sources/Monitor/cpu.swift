@@ -36,7 +36,9 @@ final class CPUMenu: NSObject, NSMenuDelegate {
     private let names = ["User", "System", "Idle"]
     private lazy var graph = GraphView("CPU use, last 2 minutes")
     private var history: [Int] = []
-    private lazy var rows = names.map { InfoRow($0) }
+    private var systemHistory: [Int] = []
+    private lazy var rows = names.map { InfoRow($0, indented: true) }
+    private let dots = [CPUMenu.dot(.systemBlue), CPUMenu.dot(.systemRed), nil]
     private lazy var processRows = (0..<5).map { _ in InfoRow("…", indented: true) }
     private var previous: [natural_t]?
     private var timer: Timer?
@@ -55,14 +57,22 @@ final class CPUMenu: NSObject, NSMenuDelegate {
         menu.delegate = self
     }
 
-    func record(_ value: Int?) {
-        guard let value else { return }
-        history = Calculations.history(history, adding: value, limit: GraphView.samples)
-        if timer != nil { graph.show(history) }
+    private static func dot(_ color: NSColor) -> NSImage? {
+        let size = NSImage.SymbolConfiguration(pointSize: 8, weight: .regular)
+        return NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(size.applying(.init(paletteColors: [color])))
+    }
+
+    func record(_ shares: [Int?]) {
+        guard let user = shares[0], let system = shares[1] else { return }
+        history = Calculations.history(history, adding: user + system, limit: GraphView.samples)
+        systemHistory = Calculations.history(systemHistory, adding: system, limit: GraphView.samples)
+        if timer != nil { graph.show(history, lower: systemHistory) }
     }
 
     func clearHistory() {
         history = []
+        systemHistory = []
     }
 
     func preload() {
@@ -73,7 +83,7 @@ final class CPUMenu: NSObject, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) {
         ticks = 0
-        graph.show(history)
+        graph.show(history, lower: systemHistory)
         refresh()
         let timer = Timer(timeInterval: 2, target: self, selector: #selector(refresh), userInfo: nil, repeats: true)
         timer.tolerance = 0.5
@@ -92,7 +102,7 @@ final class CPUMenu: NSObject, NSMenuDelegate {
         if let current, let previous { shares = Calculations.cpuShares(ticks: current, previous: previous) }
         previous = current
         for (index, share) in shares.enumerated() {
-            rows[index].show(names[index], Calculations.percentText(share))
+            rows[index].show(names[index], Calculations.percentText(share), icon: dots[index])
         }
         if ticks % 5 == 0 { refreshProcesses() }
         ticks += 1
