@@ -23,6 +23,7 @@ import Testing
     #expect(Calculations.percentText(nil) == "–")
     #expect(Calculations.rateText(97_000) == "97K")
     #expect(Calculations.rateText(5_900_000) == "5.9M")
+    #expect(Calculations.rateText(12_400_000) == "12M")
     #expect(Calculations.rateText(nil) == "–")
 }
 
