@@ -13,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var previousCounters: [String: Counters] = [:]
     private var previousTime: TimeInterval?
     private var disk: Int?
+    private var timers: [Timer] = []
+    private var displayAsleep = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         item.behavior = [.removalAllowed, .terminationOnRemoval]
@@ -24,16 +26,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(withTitle: "Quit Monitor", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
 
-        updateDisk()
-        update()
-        schedule(every: 2, tolerance: 0.5, #selector(update))
-        schedule(every: 30, tolerance: 3, #selector(updateDisk))
+        item.button?.image = StatusImage.make(up: "–", down: "–", ssd: "–", cpu: "–", memory: "–")
+
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(visibilityChanged),
+            name: NSWindow.didChangeScreenNotification, object: item.button?.window)
+        let workspace = NSWorkspace.shared.notificationCenter
+        workspace.addObserver(
+            self, selector: #selector(displaySlept), name: NSWorkspace.screensDidSleepNotification, object: nil)
+        workspace.addObserver(
+            self, selector: #selector(displayWoke), name: NSWorkspace.screensDidWakeNotification, object: nil)
+        visibilityChanged()
     }
 
-    private func schedule(every interval: TimeInterval, tolerance: TimeInterval, _ action: Selector) {
+    @objc private func displaySlept() {
+        displayAsleep = true
+        visibilityChanged()
+    }
+
+    @objc private func displayWoke() {
+        displayAsleep = false
+        visibilityChanged()
+    }
+
+    @objc private func visibilityChanged() {
+        if displayAsleep || item.button?.window?.screen == nil {
+            timers.forEach { $0.invalidate() }
+            timers = []
+            previousTicks = nil
+            previousCounters = [:]
+            previousTime = nil
+        } else if timers.isEmpty {
+            updateDisk()
+            update()
+            timers = [
+                schedule(every: 2, tolerance: 0.5, #selector(update)),
+                schedule(every: 30, tolerance: 3, #selector(updateDisk)),
+            ]
+        }
+    }
+
+    private func schedule(every interval: TimeInterval, tolerance: TimeInterval, _ action: Selector) -> Timer {
         let timer = Timer(timeInterval: interval, target: self, selector: action, userInfo: nil, repeats: true)
         timer.tolerance = tolerance
         RunLoop.main.add(timer, forMode: .common)
+        return timer
     }
 
     @objc private func update() {
