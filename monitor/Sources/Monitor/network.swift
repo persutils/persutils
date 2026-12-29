@@ -98,8 +98,12 @@ private final class TrafficRow: NSView {
 
 final class NetworkMenu: NSObject, NSMenuDelegate {
     let menu = NSMenu()
-    private lazy var download = InfoRow("Download")
-    private lazy var upload = InfoRow("Upload")
+    private lazy var graph = GraphView("Network speed, last 2 minutes")
+    private var received: [Int] = []
+    private var sent: [Int] = []
+    private lazy var download = InfoRow("Download", indented: true)
+    private lazy var upload = InfoRow("Upload", indented: true)
+    private let dots = [CPUMenu.dot(.systemBlue), CPUMenu.dot(.systemRed)]
     private lazy var header = TrafficRow(color: .secondaryLabelColor)
     private lazy var processRows = (0..<5).map { _ in TrafficRow() }
     private var timer: Timer?
@@ -107,6 +111,7 @@ final class NetworkMenu: NSObject, NSMenuDelegate {
 
     override init() {
         super.init()
+        menu.addItem(graph.menuItem())
         menu.addItem(download.menuItem())
         menu.addItem(upload.menuItem())
         menu.addItem(.separator())
@@ -119,12 +124,22 @@ final class NetworkMenu: NSObject, NSMenuDelegate {
     }
 
     func show(down: Double?, up: Double?) {
-        download.show("Download", Calculations.rateText(down))
-        upload.show("Upload", Calculations.rateText(up))
+        download.show("Download", Calculations.rateText(down), icon: dots[0])
+        upload.show("Upload", Calculations.rateText(up), icon: dots[1])
+        guard let down, let up else { return }
+        received = Calculations.history(received, adding: Int(down), limit: GraphView.samples)
+        sent = Calculations.history(sent, adding: Int(up), limit: GraphView.samples)
+        if timer != nil { graph.show(up: sent, down: received) }
+    }
+
+    func clearHistory() {
+        received = []
+        sent = []
     }
 
     func menuWillOpen(_ menu: NSMenu) {
         processRows.forEach { $0.show("…", "", "") }
+        graph.show(up: sent, down: received)
         refresh()
         let timer = Timer(timeInterval: 10, target: self, selector: #selector(refresh), userInfo: nil, repeats: true)
         timer.tolerance = 1

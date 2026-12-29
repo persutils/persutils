@@ -39,6 +39,10 @@ enum Calculations {
         Array((values + [value]).suffix(limit))
     }
 
+    static func graphPeak(_ up: [Int], _ down: [Int]) -> Int {
+        max(up.max() ?? 0, down.max() ?? 0, 10_000)
+    }
+
     static func percentText(_ value: Int?) -> String {
         value.map { "\($0)%" } ?? "–"
     }

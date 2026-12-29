@@ -57,7 +57,7 @@ final class CPUMenu: NSObject, NSMenuDelegate {
         menu.delegate = self
     }
 
-    private static func dot(_ color: NSColor) -> NSImage? {
+    static func dot(_ color: NSColor) -> NSImage? {
         let size = NSImage.SymbolConfiguration(pointSize: 8, weight: .regular)
         return NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)?
             .withSymbolConfiguration(size.applying(.init(paletteColors: [color])))

@@ -93,6 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             timers.forEach { $0.invalidate() }
             timers = []
             previousTicks = nil
+            networkMenu.clearHistory()
             cpuMenu.clearHistory()
             memoryMenu.clearHistory()
             previousCounters = [:]

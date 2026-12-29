@@ -85,3 +85,8 @@ import Testing
     #expect(Calculations.history([], adding: 5, limit: 2) == [5])
     #expect(Calculations.history([1, 2], adding: 3, limit: 2) == [2, 3])
 }
+
+@Test func networkScale() {
+    #expect(Calculations.graphPeak([], []) == 10_000)
+    #expect(Calculations.graphPeak([50_000], [20_000, 90_000]) == 90_000)
+}
