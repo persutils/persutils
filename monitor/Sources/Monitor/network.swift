@@ -64,6 +64,54 @@ enum Traffic {
     }
 }
 
+struct NetworkSampler {
+    private struct Counters {
+        let received: UInt32
+        let sent: UInt32
+    }
+
+    private var previousCounters: [String: Counters] = [:]
+    private var previousTime: TimeInterval?
+
+    mutating func speed() -> (up: Double, down: Double)? {
+        guard let counters = interfaceCounters() else { return nil }
+        let time = ProcessInfo.processInfo.systemUptime
+        defer {
+            previousCounters = counters
+            previousTime = time
+        }
+        guard let previousTime, time > previousTime else { return nil }
+
+        var up = 0.0
+        var down = 0.0
+        for (name, new) in counters {
+            guard let old = previousCounters[name] else { continue }
+            up += Calculations.counterIncrease(new.sent, old.sent)
+            down += Calculations.counterIncrease(new.received, old.received)
+        }
+        return (up / (time - previousTime), down / (time - previousTime))
+    }
+
+    private func interfaceCounters() -> [String: Counters]? {
+        let ethernet: UInt8 = 6
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0 else { return nil }
+        defer { freeifaddrs(list) }
+
+        var counters: [String: Counters] = [:]
+        var cursor = list
+        while let entry = cursor?.pointee {
+            cursor = entry.ifa_next
+            guard entry.ifa_addr?.pointee.sa_family == UInt8(AF_LINK),
+                  let data = entry.ifa_data?.assumingMemoryBound(to: if_data.self).pointee,
+                  data.ifi_type == ethernet
+            else { continue }
+            counters[String(cString: entry.ifa_name)] = Counters(received: data.ifi_ibytes, sent: data.ifi_obytes)
+        }
+        return counters
+    }
+}
+
 private final class TrafficRow: NSView {
     private let labels = (0..<3).map { _ in NSTextField(labelWithString: "") }
     private let icon = NSImageView(frame: NSRect(x: 14, y: 3, width: 16, height: 16))
