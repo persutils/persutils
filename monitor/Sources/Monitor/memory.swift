@@ -64,7 +64,7 @@ final class InfoRow: NSView {
 final class MemoryMenu: NSObject, NSMenuDelegate {
     let menu = NSMenu()
     private let host: host_t
-    private let names = ["App", "Wired", "Compressed", "Free", "Swap"]
+    private let names = ["Pressure", "App", "Wired", "Compressed", "Free", "Swap"]
     private lazy var graph = GraphView("Memory used, last 2 minutes")
     private var history: [Int] = []
     private lazy var rows = names.map { InfoRow($0) }
@@ -118,6 +118,7 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
         let memory = Memory(host: host)
         let swap = swapUsage()
         let values = [
+            pressure(),
             gigabytes(memory?.app),
             gigabytes(memory?.wired),
             gigabytes(memory?.compressed),
@@ -160,6 +161,15 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
         var size = MemoryLayout<xsw_usage>.size
         guard sysctlbyname("vm.swapusage", &usage, &size, nil, 0) == 0 else { return nil }
         return (usage.xsu_used, usage.xsu_total)
+    }
+
+    private func pressure() -> String {
+        var level: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        guard sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0 else {
+            return "Unavailable"
+        }
+        return [1: "Normal", 2: "Warning", 4: "Critical"][level] ?? "Unavailable"
     }
 
     private func gigabytes(_ bytes: UInt64?) -> String {
