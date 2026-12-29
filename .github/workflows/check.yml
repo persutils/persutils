@@ -1,0 +1,42 @@
+name: check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      AUTHOR: persutils <noreply@persutils.invalid>
+      BASE: ${{ github.event.pull_request.base.sha }}
+      BODY: ${{ github.event.pull_request.body }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Fetch
+        run: |
+          git init -q .
+          git fetch -q "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$BASE" "$HEAD"
+      - name: File length
+        run: |
+          git grep -I -c '' "$HEAD" | awk -F: '
+            { limit = $2 ~ /(^|\/)(AGENTS|CLAUDE)\.md$|(^|\/)\.claude\// ? 200 : 300 }
+            $NF >= limit { print $2 ": " $NF " lines, must be under " limit; failed = 1 }
+            END { exit failed }'
+      - name: Commit format
+        run: |
+          failed=0
+          for commit in $(git rev-list "$BASE..$HEAD"); do
+            [ "$(git show -s --format='%an <%ae>' "$commit")" = "$AUTHOR" ] || { echo "$commit: wrong author"; failed=1; }
+            [ "$(git show -s --format='%cn <%ce>' "$commit")" = "$AUTHOR" ] || { echo "$commit: wrong committer"; failed=1; }
+            [ -z "$(git show -s --format='%b' "$commit")" ] || { echo "$commit: has a body"; failed=1; }
+            [ "$(git show -s --date=format:%z --format='%ad%cd' "$commit")" = "+0000+0000" ] || { echo "$commit: not UTC"; failed=1; }
+          done
+          exit "$failed"
+      - name: Pull request body
+        run: |
+          [ -z "$BODY" ] || { echo "Pull request has a body"; exit 1; }
