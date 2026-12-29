@@ -38,7 +38,7 @@ final class CPUMenu: NSObject, NSMenuDelegate {
     private var history: [Int] = []
     private var systemHistory: [Int] = []
     private lazy var rows = names.map { InfoRow($0, indented: true) }
-    private let dots = [CPUMenu.dot(.systemBlue), CPUMenu.dot(.systemRed), nil]
+    private let dots = [CPUMenu.dot(.systemBlue), CPUMenu.dot(.systemRed, "square.fill"), nil]
     private lazy var processRows = (0..<5).map { _ in InfoRow("…", indented: true) }
     private var previous: [natural_t]?
     private var timer: Timer?
@@ -57,9 +57,9 @@ final class CPUMenu: NSObject, NSMenuDelegate {
         menu.delegate = self
     }
 
-    static func dot(_ color: NSColor) -> NSImage? {
+    static func dot(_ color: NSColor, _ symbol: String = "circle.fill") -> NSImage? {
         let size = NSImage.SymbolConfiguration(pointSize: 8, weight: .regular)
-        return NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)?
+        return NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(size.applying(.init(paletteColors: [color])))
     }
 
