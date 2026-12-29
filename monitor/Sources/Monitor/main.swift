@@ -13,6 +13,7 @@ import ServiceManagement
     private var disk: Int?
     private var timers: [Timer] = []
     private var displayAsleep = false
+    private var switchedOut = false
     private let loginItem = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -49,6 +50,10 @@ import ServiceManagement
             self, selector: #selector(displaySlept), name: NSWorkspace.screensDidSleepNotification, object: nil)
         workspace.addObserver(
             self, selector: #selector(displayWoke), name: NSWorkspace.screensDidWakeNotification, object: nil)
+        workspace.addObserver(
+            self, selector: #selector(userLeft), name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
+        workspace.addObserver(
+            self, selector: #selector(userReturned), name: NSWorkspace.sessionDidBecomeActiveNotification, object: nil)
         visibilityChanged()
     }
 
@@ -82,8 +87,18 @@ import ServiceManagement
         visibilityChanged()
     }
 
+    @objc private func userLeft() {
+        switchedOut = true
+        visibilityChanged()
+    }
+
+    @objc private func userReturned() {
+        switchedOut = false
+        visibilityChanged()
+    }
+
     @objc private func visibilityChanged() {
-        if displayAsleep || item.button?.window?.screen == nil {
+        if displayAsleep || switchedOut || item.button?.window?.screen == nil {
             timers.forEach { $0.invalidate() }
             timers = []
             previousTicks = nil
