@@ -53,7 +53,7 @@ enum Traffic {
     }
 
     static func text(_ bytes: UInt64) -> String {
-        bytes < 1000 ? "\(bytes)B" : Calculations.rateText(Double(bytes))
+        Calculations.rateText(Double(bytes))
     }
 }
 
