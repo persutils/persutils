@@ -38,15 +38,18 @@ enum Processes {
     }
 
     static func named(_ process: ProcessUsage) -> ProcessUsage {
-        guard let app = NSRunningApplication(processIdentifier: process.pid) else {
-            let name = short(fullName(process.name, path: path(of: process.pid)))
-            return ProcessUsage(name: name, amount: process.amount, pid: process.pid)
-        }
-        let name = short(app.localizedName ?? process.name)
-        return ProcessUsage(name: name, amount: process.amount, pid: process.pid, icon: ownIcon(of: app))
+        let found = identity(process.name, pid: process.pid)
+        return ProcessUsage(name: found.name, amount: process.amount, pid: process.pid, icon: found.icon)
     }
 
-    static func path(of pid: pid_t) -> String? {
+    static func identity(_ name: String, pid: pid_t) -> (name: String, icon: NSImage?) {
+        guard let app = NSRunningApplication(processIdentifier: pid) else {
+            return (short(fullName(name, path: path(of: pid))), nil)
+        }
+        return (short(app.localizedName ?? name), ownIcon(of: app))
+    }
+
+    private static func path(of pid: pid_t) -> String? {
         var buffer = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
         let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
         return length > 0 ? String(decoding: buffer.prefix(Int(length)), as: UTF8.self) : nil
@@ -62,7 +65,7 @@ enum Processes {
         return name.hasPrefix(prefix) && name != prefix ? String(name.dropFirst(prefix.count)) : name
     }
 
-    static func ownIcon(of app: NSRunningApplication) -> NSImage? {
+    private static func ownIcon(of app: NSRunningApplication) -> NSImage? {
         guard let url = app.bundleURL, let bundle = Bundle(url: url),
               ["CFBundleIconName", "CFBundleIconFile"].contains(where: { bundle.object(forInfoDictionaryKey: $0) != nil })
         else { return nil }
