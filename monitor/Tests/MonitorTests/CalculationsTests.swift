@@ -71,7 +71,8 @@ import Testing
         ProcessTraffic(name: "ArqAgent", down: 1, up: 100),
         ProcessTraffic(name: "com.apple.Web", down: 10, up: 20),
     ])
-    #expect(Traffic.text(491) == "491B")
+    #expect(Traffic.text(491) == "0K")
+    #expect(Traffic.text(555) == "1K")
     #expect(Traffic.text(5_000_000) == "5.0M")
 }
 
