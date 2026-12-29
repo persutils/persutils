@@ -33,9 +33,23 @@ enum Processes {
     }
 
     static func named(_ process: ProcessUsage) -> ProcessUsage {
-        guard let app = NSRunningApplication(processIdentifier: process.pid) else { return process }
+        guard let app = NSRunningApplication(processIdentifier: process.pid) else {
+            let name = fullName(process.name, path: path(of: process.pid))
+            return ProcessUsage(name: name, amount: process.amount, pid: process.pid)
+        }
         let name = app.localizedName ?? process.name
         return ProcessUsage(name: name, amount: process.amount, pid: process.pid, icon: ownIcon(of: app))
+    }
+
+    static func path(of pid: pid_t) -> String? {
+        var buffer = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
+        return length > 0 ? String(decoding: buffer.prefix(Int(length)), as: UTF8.self) : nil
+    }
+
+    static func fullName(_ name: String, path: String?) -> String {
+        guard let last = path?.split(separator: "/").last, last.hasPrefix(name) else { return name }
+        return String(last)
     }
 
     static func ownIcon(of app: NSRunningApplication) -> NSImage? {

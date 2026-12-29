@@ -24,7 +24,10 @@ enum Traffic {
     }
 
     static func named(_ process: ProcessTraffic) -> ProcessTraffic {
-        guard let app = NSRunningApplication(processIdentifier: process.pid) else { return process }
+        guard let app = NSRunningApplication(processIdentifier: process.pid) else {
+            let name = Processes.fullName(process.name, path: Processes.path(of: process.pid))
+            return ProcessTraffic(name: name, down: process.down, up: process.up, pid: process.pid)
+        }
         let name = app.localizedName ?? process.name
         return ProcessTraffic(name: name, down: process.down, up: process.up, pid: process.pid, icon: Processes.ownIcon(of: app))
     }

@@ -90,3 +90,9 @@ import Testing
     #expect(Calculations.graphPeak([], []) == 10_000)
     #expect(Calculations.graphPeak([50_000], [20_000, 90_000]) == 90_000)
 }
+
+@Test func fullNames() {
+    #expect(Processes.fullName("AVeryLongProcess", path: "/usr/libexec/AVeryLongProcessName") == "AVeryLongProcessName")
+    #expect(Processes.fullName("Safari Web Conte", path: "/x/com.apple.WebKit.WebContent") == "Safari Web Conte")
+    #expect(Processes.fullName("kernel_task", path: nil) == "kernel_task")
+}
