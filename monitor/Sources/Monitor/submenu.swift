@@ -5,7 +5,7 @@ class UsageMenu: NSObject, NSMenuDelegate {
     let graph: GraphView
     let rows: [InfoRow]
     private lazy var processRows = (0..<5).map { _ in InfoRow("…", indented: true) }
-    private let topProcesses: @Sendable (Int) -> [ProcessUsage]
+    private let topProcesses: @Sendable (Int) -> [ProcessUsage]?
     private let amountText: (UInt64) -> String
     private var timer: Timer?
     private var loading = false
@@ -14,7 +14,7 @@ class UsageMenu: NSObject, NSMenuDelegate {
     var isOpen: Bool { timer != nil }
 
     init(
-        graph label: String, names: [String], processes: @escaping @Sendable (Int) -> [ProcessUsage],
+        graph label: String, names: [String], processes: @escaping @Sendable (Int) -> [ProcessUsage]?,
         amount: @escaping (UInt64) -> String
     ) {
         graph = GraphView(label)
@@ -77,11 +77,12 @@ class UsageMenu: NSObject, NSMenuDelegate {
         }
     }
 
-    private func show(_ processes: [ProcessUsage]) {
+    private func show(_ found: [ProcessUsage]?) {
         loading = false
+        let processes = found ?? []
         for (index, row) in processRows.enumerated() {
             guard index < processes.count else {
-                row.show("–", "")
+                row.show(found == nil && index == 0 ? "Unavailable" : "–", "")
                 continue
             }
             let process = processes[index]

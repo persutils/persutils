@@ -8,20 +8,21 @@ struct ProcessUsage: Equatable {
 }
 
 enum Processes {
-    static func topMemory(_ count: Int) -> [ProcessUsage] {
+    static func topMemory(_ count: Int) -> [ProcessUsage]? {
         top(count, ["-l", "1", "-o", "mem", "-stats", "pid,mem,command"], parseMemory)
     }
 
-    static func topCPU(_ count: Int) -> [ProcessUsage] {
+    static func topCPU(_ count: Int) -> [ProcessUsage]? {
         top(count, ["-l", "2", "-s", "1", "-o", "cpu", "-stats", "pid,cpu,command"], parseCPU)
     }
 
     private static func top(
         _ count: Int, _ arguments: [String], _ parse: (String) -> [ProcessUsage]
-    ) -> [ProcessUsage] {
-        guard let result = output(of: "/usr/bin/top", arguments + ["-n", "20"]) else { return [] }
-        let processes = parse(result.text).filter { $0.pid != result.pid }
-        return grouped(processes.map(named), count: count)
+    ) -> [ProcessUsage]? {
+        guard let result = output(of: "/usr/bin/top", arguments + ["-n", "20"]) else { return nil }
+        let processes = parse(result.text)
+        guard !processes.isEmpty else { return nil }
+        return grouped(processes.filter { $0.pid != result.pid }.map(named), count: count)
     }
 
     static func output(of tool: String, _ arguments: [String]) -> (text: String, pid: pid_t)? {
