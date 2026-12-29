@@ -74,3 +74,8 @@ import Testing
     #expect(Traffic.text(491) == "491B")
     #expect(Traffic.text(5_000_000) == "5.0M")
 }
+
+@Test func storage() {
+    #expect(Calculations.storageText(994_662_584_320) == "995 GB")
+    #expect(Calculations.storageText(nil) == "–")
+}
