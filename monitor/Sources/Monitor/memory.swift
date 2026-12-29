@@ -65,6 +65,8 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
     let menu = NSMenu()
     private let host: host_t
     private let names = ["App", "Wired", "Compressed", "Free", "Swap"]
+    private lazy var graph = GraphView("Memory used, last 2 minutes")
+    private var history: [Int] = []
     private lazy var rows = names.map { InfoRow($0) }
     private lazy var processRows = (0..<5).map { _ in InfoRow("…", indented: true) }
     private var timer: Timer?
@@ -74,6 +76,7 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
     init(host: host_t) {
         self.host = host
         super.init()
+        menu.addItem(graph.menuItem())
         rows.forEach { menu.addItem($0.menuItem()) }
         menu.addItem(.separator())
         processRows.forEach { menu.addItem($0.menuItem()) }
@@ -82,12 +85,23 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
         menu.delegate = self
     }
 
+    func record(_ value: Int?) {
+        guard let value else { return }
+        history = Calculations.history(history, adding: value, limit: GraphView.samples)
+        if timer != nil { graph.show(history) }
+    }
+
+    func clearHistory() {
+        history = []
+    }
+
     func preload() {
         refreshProcesses()
     }
 
     func menuWillOpen(_ menu: NSMenu) {
         ticks = 0
+        graph.show(history)
         refresh()
         let timer = Timer(timeInterval: 2, target: self, selector: #selector(refresh), userInfo: nil, repeats: true)
         timer.tolerance = 0.5
