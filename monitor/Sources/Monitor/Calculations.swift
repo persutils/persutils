@@ -20,6 +20,10 @@ enum Calculations {
         return difference < 1 << 31 ? Double(difference) : 0
     }
 
+    static func memoryText(_ bytes: UInt64) -> String {
+        bytes < 1 << 30 ? "\(bytes >> 20) MB" : String(format: "%.1f GB", Double(bytes) / 1_073_741_824)
+    }
+
     static func percentText(_ value: Int?) -> String {
         value.map { "\($0)%" } ?? "–"
     }

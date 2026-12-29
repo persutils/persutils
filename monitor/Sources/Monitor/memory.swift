@@ -33,12 +33,16 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
     private let rows = ["App", "Wired", "Compressed", "Free", "Swap"].map {
         (name: $0, item: NSMenuItem(title: $0, action: nil, keyEquivalent: ""))
     }
+    private let processRows = (0..<5).map { _ in NSMenuItem(title: "…", action: nil, keyEquivalent: "") }
     private var timer: Timer?
+    private var loading = false
 
     init(host: host_t) {
         self.host = host
         super.init()
         rows.forEach { menu.addItem($0.item) }
+        menu.addItem(.separator())
+        processRows.forEach { menu.addItem($0) }
         menu.delegate = self
     }
 
@@ -67,6 +71,31 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
         ]
         for (row, value) in zip(rows, values) {
             row.item.attributedTitle = aligned(row.name, value)
+        }
+        refreshProcesses()
+    }
+
+    private func refreshProcesses() {
+        guard !loading else { return }
+        loading = true
+        let count = processRows.count
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let processes = Processes.topMemory(count)
+            RunLoop.main.perform(inModes: [.common]) {
+                MainActor.assumeIsolated { self?.show(processes) }
+            }
+        }
+    }
+
+    private func show(_ processes: [ProcessMemory]) {
+        loading = false
+        for (index, item) in processRows.enumerated() {
+            guard index < processes.count else {
+                item.attributedTitle = aligned("–", "")
+                continue
+            }
+            let process = processes[index]
+            item.attributedTitle = aligned(process.name, Calculations.memoryText(process.bytes))
         }
     }
 
