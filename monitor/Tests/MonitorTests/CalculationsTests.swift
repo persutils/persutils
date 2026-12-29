@@ -96,3 +96,8 @@ import Testing
     #expect(Processes.fullName("Safari Web Conte", path: "/x/com.apple.WebKit.WebContent") == "Safari Web Conte")
     #expect(Processes.fullName("kernel_task", path: nil) == "kernel_task")
 }
+
+@Test func shortNames() {
+    #expect(Processes.short("com.apple.ExampleBroker") == "ExampleBroker")
+    #expect(Processes.short("com.example.Helper") == "com.example.Helper")
+}
