@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let host = mach_host_self()
     private lazy var networkMenu = NetworkMenu()
+    private lazy var diskMenu = DiskMenu()
     private lazy var cpuMenu = CPUMenu(host: host)
     private lazy var memoryMenu = MemoryMenu(host: host)
     private var previousTicks: [natural_t]?
@@ -24,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let menu = NSMenu()
         menu.addItem(withTitle: "Network", action: nil, keyEquivalent: "").submenu = networkMenu.menu
+        menu.addItem(withTitle: "Disk", action: nil, keyEquivalent: "").submenu = diskMenu.menu
         menu.addItem(withTitle: "CPU", action: nil, keyEquivalent: "").submenu = cpuMenu.menu
         menu.addItem(withTitle: "Memory", action: nil, keyEquivalent: "").submenu = memoryMenu.menu
         menu.addItem(.separator())
@@ -96,7 +98,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func updateDisk() {
-        disk = diskUsed()
+        let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
+        let values = try? URL(fileURLWithPath: "/").resourceValues(forKeys: keys)
+        let total = values?.volumeTotalCapacity
+        let available = values?.volumeAvailableCapacityForImportantUsage
+        diskMenu.show(total: total, available: available)
+        disk = total.flatMap { total in available.flatMap { Calculations.diskUsedPercent(total: total, available: $0) } }
     }
 
     private func interfaceCounters() -> [String: Counters]? {
@@ -135,15 +142,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             down += Calculations.counterIncrease(new.received, old.received)
         }
         return (up / (time - previousTime), down / (time - previousTime))
-    }
-
-    private func diskUsed() -> Int? {
-        let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
-        guard let values = try? URL(fileURLWithPath: "/").resourceValues(forKeys: keys),
-              let total = values.volumeTotalCapacity,
-              let available = values.volumeAvailableCapacityForImportantUsage
-        else { return nil }
-        return Calculations.diskUsedPercent(total: total, available: available)
     }
 
     private func cpuUsed() -> Int? {

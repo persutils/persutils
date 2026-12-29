@@ -31,6 +31,10 @@ enum Calculations {
         bytes < 1 << 30 ? "\(bytes >> 20) MB" : String(format: "%.1f GB", Double(bytes) / 1_073_741_824)
     }
 
+    static func storageText(_ bytes: Int64?) -> String {
+        bytes.map { String(format: "%.0f GB", Double($0) / 1e9) } ?? "–"
+    }
+
     static func percentText(_ value: Int?) -> String {
         value.map { "\($0)%" } ?? "–"
     }
