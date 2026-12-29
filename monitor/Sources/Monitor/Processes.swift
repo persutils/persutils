@@ -1,49 +1,67 @@
 import AppKit
 
-struct ProcessMemory: Equatable {
+struct ProcessUsage: Equatable {
     let name: String
-    let bytes: UInt64
+    let amount: UInt64
     var pid: pid_t = 0
 }
 
 enum Processes {
-    static func topMemory(_ count: Int) -> [ProcessMemory] {
+    static func topMemory(_ count: Int) -> [ProcessUsage] {
+        top(count, ["-l", "1", "-o", "mem", "-stats", "pid,mem,command"], parseMemory)
+    }
+
+    static func topCPU(_ count: Int) -> [ProcessUsage] {
+        top(count, ["-l", "2", "-s", "1", "-o", "cpu", "-stats", "pid,cpu,command"], parseCPU)
+    }
+
+    private static func top(
+        _ count: Int, _ arguments: [String], _ parse: (String) -> [ProcessUsage]
+    ) -> [ProcessUsage] {
         let task = Process()
         let pipe = Pipe()
         task.executableURL = URL(fileURLWithPath: "/usr/bin/top")
-        task.arguments = ["-l", "1", "-o", "mem", "-n", "20", "-stats", "pid,mem,command"]
+        task.arguments = arguments + ["-n", "20"]
         task.standardOutput = pipe
         task.standardError = FileHandle.nullDevice
         do { try task.run() } catch { return [] }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         task.waitUntilExit()
-        let processes = parseMemory(String(decoding: data, as: UTF8.self))
+        let processes = parse(String(decoding: data, as: UTF8.self)).filter { $0.pid != task.processIdentifier }
         return grouped(processes.map(named), count: count)
     }
 
-    static func named(_ process: ProcessMemory) -> ProcessMemory {
+    static func named(_ process: ProcessUsage) -> ProcessUsage {
         guard let name = NSRunningApplication(processIdentifier: process.pid)?.localizedName else { return process }
-        return ProcessMemory(name: name, bytes: process.bytes, pid: process.pid)
+        return ProcessUsage(name: name, amount: process.amount, pid: process.pid)
     }
 
-    static func grouped(_ processes: [ProcessMemory], count: Int) -> [ProcessMemory] {
+    static func grouped(_ processes: [ProcessUsage], count: Int) -> [ProcessUsage] {
         let groups = Dictionary(grouping: processes, by: \.name).map { name, group in
-            ProcessMemory(
+            ProcessUsage(
                 name: group.count > 1 ? "\(name) (\(group.count))" : name,
-                bytes: group.reduce(0) { $0 + $1.bytes }
+                amount: group.reduce(0) { $0 + $1.amount }
             )
         }
-        return Array(groups.sorted { ($0.bytes, $1.name) > ($1.bytes, $0.name) }.prefix(count))
+        return Array(groups.sorted { ($0.amount, $1.name) > ($1.amount, $0.name) }.prefix(count))
     }
 
-    static func parseMemory(_ output: String) -> [ProcessMemory] {
+    static func parseMemory(_ output: String) -> [ProcessUsage] {
+        parse(output, amount: bytes)
+    }
+
+    static func parseCPU(_ output: String) -> [ProcessUsage] {
+        parse(output) { text in Double(text).map { UInt64(($0 * 10).rounded()) } }
+    }
+
+    private static func parse(_ output: String, amount: (Substring) -> UInt64?) -> [ProcessUsage] {
         let lines = output.split(separator: "\n")
         guard let header = lines.lastIndex(where: { $0.split(separator: " ").first == "PID" }) else { return [] }
         return lines[(header + 1)...].compactMap { line in
             let parts = line.split(separator: " ", maxSplits: 2)
-            guard parts.count == 3, let pid = pid_t(parts[0].prefix(while: \.isNumber)), let size = bytes(parts[1])
+            guard parts.count == 3, let pid = pid_t(parts[0].prefix(while: \.isNumber)), let value = amount(parts[1])
             else { return nil }
-            return ProcessMemory(name: parts[2].trimmingCharacters(in: .whitespaces), bytes: size, pid: pid)
+            return ProcessUsage(name: parts[2].trimmingCharacters(in: .whitespaces), amount: value, pid: pid)
         }
     }
 
