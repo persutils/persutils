@@ -36,7 +36,7 @@ final class InfoRow: NSView {
     }
 }
 
-final class ActivityMonitor: NSObject {
+@MainActor final class ActivityMonitor: NSObject {
     private static let shared = ActivityMonitor()
 
     static func menuItem() -> NSMenuItem {
