@@ -133,7 +133,7 @@ private final class TrafficRow: NSView {
     }
 }
 
-final class NetworkMenu: NSObject, NSMenuDelegate {
+@MainActor final class NetworkMenu: NSObject, NSMenuDelegate {
     let menu = NSMenu()
     private lazy var graph = GraphView("Network speed, last 2 minutes")
     private var received: [Int] = []

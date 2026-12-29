@@ -1,6 +1,6 @@
 import AppKit
 
-final class DiskMenu: NSObject, NSMenuDelegate {
+@MainActor final class DiskMenu: NSObject, NSMenuDelegate {
     let menu = NSMenu()
     private lazy var available = InfoRow("Available", indented: true)
     private lazy var used = InfoRow("Used", indented: true)

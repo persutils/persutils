@@ -8,5 +8,5 @@ let package = Package(
         .executableTarget(name: "Monitor"),
         .testTarget(name: "MonitorTests", dependencies: ["Monitor"]),
     ],
-    swiftLanguageModes: [.v5]
+    swiftLanguageModes: [.v6]
 )

@@ -1,6 +1,6 @@
 import AppKit
 
-class UsageMenu: NSObject, NSMenuDelegate {
+@MainActor class UsageMenu: NSObject, NSMenuDelegate {
     let menu = NSMenu()
     let graph: GraphView
     let rows: [InfoRow]
