@@ -5,7 +5,7 @@ private struct Counters {
     let sent: UInt32
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let host = mach_host_self()
     private lazy var cpuMenu = CPUMenu(host: host)
@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(withTitle: "Memory", action: nil, keyEquivalent: "").submenu = memoryMenu.menu
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Monitor", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.delegate = self
         item.menu = menu
 
         item.button?.image = StatusImage.make(up: "–", down: "–", ssd: "–", cpu: "–", memory: "–")
@@ -39,6 +40,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         workspace.addObserver(
             self, selector: #selector(displayWoke), name: NSWorkspace.screensDidWakeNotification, object: nil)
         visibilityChanged()
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        cpuMenu.preload()
+        memoryMenu.preload()
     }
 
     @objc private func displaySlept() {
