@@ -6,7 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let host = mach_host_self()
     private lazy var networkMenu = NetworkMenu()
     private lazy var diskMenu = DiskMenu()
-    private lazy var cpuMenu = CPUMenu(host: host)
+    private lazy var cpuMenu = CPUMenu()
     private lazy var memoryMenu = MemoryMenu(host: host)
     private var previousTicks: [natural_t]?
     private var sampler = NetworkSampler()
