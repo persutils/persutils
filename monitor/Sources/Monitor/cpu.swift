@@ -52,10 +52,14 @@ final class CPUMenu: NSObject, NSMenuDelegate {
         menu.delegate = self
     }
 
+    func preload() {
+        previous = CPU.ticks(host: host)
+        processRows.forEach { $0.show("…", "") }
+        refreshProcesses()
+    }
+
     func menuWillOpen(_ menu: NSMenu) {
         ticks = 0
-        previous = nil
-        processRows.forEach { $0.show("…", "") }
         refresh()
         let timer = Timer(timeInterval: 2, target: self, selector: #selector(refresh), userInfo: nil, repeats: true)
         timer.tolerance = 0.5

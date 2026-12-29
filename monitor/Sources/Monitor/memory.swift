@@ -79,6 +79,10 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
         menu.delegate = self
     }
 
+    func preload() {
+        refreshProcesses()
+    }
+
     func menuWillOpen(_ menu: NSMenu) {
         ticks = 0
         refresh()
