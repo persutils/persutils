@@ -1,0 +1,45 @@
+#!/bin/bash
+set -euo pipefail
+export TZ=UTC GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_TERMINAL_PROMPT=0
+
+stop() { echo "STOP: $1"; exit 1; }
+
+[ $# -eq 1 ] || stop 'usage: publish "Title"'
+title=$1
+branch=$(printf '%s' "$title" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-')
+api=repos/persutils/persutils
+
+cd "$HOME/Developer/persutils"
+[ "$(git branch --show-current)" = main ] || stop "not on main"
+[ -n "$(git status --porcelain)" ] || stop "nothing to publish"
+! grep -rIlE --exclude-dir=.git -e "-----BEGIN [A-Z ]*PRIVATE KEY" . || stop "private key found"
+for build in */build.sh; do sh "$build" || stop "build failed: $build"; done
+git fetch -q origin main
+[ "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)" ] || stop "main differs from GitHub"
+
+git status --short --untracked-files=all
+read -r -p "Publish these files? [y/N] " answer </dev/tty
+[ "$answer" = y ] || stop "cancelled"
+
+GH_TOKEN=$("$HOME/.config/persutils/token")
+export GH_TOKEN
+git checkout -q -b "$branch"
+git add -A
+git commit -q -m "$title"
+git show --stat --format='%an <%ae> %s'
+git push -q "https://x-access-token:$GH_TOKEN@github.com/persutils/persutils.git" "$branch" 2>/dev/null || stop "push failed"
+number=$(gh api -X POST "$api/pulls" -f title="$title" -f head="$branch" -f base=main --jq .number)
+echo "Opened pull request $number"
+
+for _ in $(seq 12); do
+  sleep 10
+  if out=$(gh api -X PUT "$api/pulls/$number/merge" -f merge_method=squash -f commit_title="$title" -f commit_message="" --jq .message 2>/dev/null); then
+    echo "$out"
+    git checkout -q main
+    git fetch -q origin main
+    git merge -q --ff-only FETCH_HEAD
+    git branch -q -D "$branch"
+    exit 0
+  fi
+done
+stop "not merged after 2 minutes: $out"
