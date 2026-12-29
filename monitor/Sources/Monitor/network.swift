@@ -5,6 +5,7 @@ struct ProcessTraffic: Equatable {
     let down: UInt64
     let up: UInt64
     var pid: pid_t = 0
+    var icon: NSImage? = nil
     var total: UInt64 { down + up }
 }
 
@@ -23,8 +24,9 @@ enum Traffic {
     }
 
     static func named(_ process: ProcessTraffic) -> ProcessTraffic {
-        guard let name = NSRunningApplication(processIdentifier: process.pid)?.localizedName else { return process }
-        return ProcessTraffic(name: name, down: process.down, up: process.up, pid: process.pid)
+        guard let app = NSRunningApplication(processIdentifier: process.pid) else { return process }
+        let name = app.localizedName ?? process.name
+        return ProcessTraffic(name: name, down: process.down, up: process.up, pid: process.pid, icon: Processes.ownIcon(of: app))
     }
 
     static func grouped(_ processes: [ProcessTraffic], count: Int) -> [ProcessTraffic] {
@@ -33,7 +35,8 @@ enum Traffic {
             ProcessTraffic(
                 name: group.count > 1 ? "\(name) (\(group.count))" : name,
                 down: group.reduce(0) { $0 + $1.down },
-                up: group.reduce(0) { $0 + $1.up }
+                up: group.reduce(0) { $0 + $1.up },
+                icon: group.compactMap(\.icon).first
             )
         }
         return Array(groups.sorted { ($0.total, $1.name) > ($1.total, $0.name) }.prefix(count))
@@ -59,10 +62,11 @@ enum Traffic {
 
 private final class TrafficRow: NSView {
     private let labels = (0..<3).map { _ in NSTextField(labelWithString: "") }
+    private let icon = NSImageView(frame: NSRect(x: 14, y: 3, width: 16, height: 16))
 
     init(color: NSColor = .labelColor) {
         super.init(frame: NSRect(x: 0, y: 0, width: 260, height: 22))
-        let columns: [(x: CGFloat, width: CGFloat)] = [(14, 148), (162, 42), (204, 42)]
+        let columns: [(x: CGFloat, width: CGFloat)] = [(36, 126), (162, 42), (204, 42)]
         for (label, column) in zip(labels, columns) {
             label.frame = NSRect(x: column.x, y: 3, width: column.width, height: 17)
             label.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
@@ -73,11 +77,13 @@ private final class TrafficRow: NSView {
         labels[0].alignment = .left
         labels[0].font = .menuFont(ofSize: 0)
         labels[0].lineBreakMode = .byTruncatingMiddle
+        addSubview(icon)
     }
 
     required init?(coder: NSCoder) { nil }
 
-    func show(_ name: String, _ down: String, _ up: String) {
+    func show(_ name: String, _ down: String, _ up: String, icon image: NSImage? = nil) {
+        icon.image = image
         for (label, text) in zip(labels, [name, down, up]) {
             label.stringValue = text
         }
@@ -151,7 +157,8 @@ final class NetworkMenu: NSObject, NSMenuDelegate {
                 continue
             }
             let process = processes[index]
-            row.show(process.name, Traffic.text(process.down), Traffic.text(process.up))
+            row.show(
+                process.name, Traffic.text(process.down), Traffic.text(process.up), icon: process.icon)
         }
     }
 }
