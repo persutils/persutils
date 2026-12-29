@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+app="$HOME/Applications/Monitor.app"
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS"
+cat > "$app/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleExecutable</key>
+    <string>Monitor</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.github.persutils.monitor</string>
+    <key>CFBundleName</key>
+    <string>Monitor</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>27.0</string>
+    <key>LSUIElement</key>
+    <true/>
+</dict>
+</plist>
+PLIST
+swiftc -O -target arm64-apple-macos27.0 main.swift -o "$app/Contents/MacOS/Monitor"
+codesign --force --sign - "$app"
