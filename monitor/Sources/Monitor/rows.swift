@@ -1,5 +1,13 @@
 import AppKit
 
+extension NSView {
+    func menuItem() -> NSMenuItem {
+        let item = NSMenuItem()
+        item.view = self
+        return item
+    }
+}
+
 final class InfoRow: NSView {
     private let name = NSTextField(labelWithString: "")
     private let value = NSTextField(labelWithString: "")
@@ -25,12 +33,6 @@ final class InfoRow: NSView {
         icon.image = image
         name.stringValue = title
         value.stringValue = text
-    }
-
-    func menuItem() -> NSMenuItem {
-        let item = NSMenuItem()
-        item.view = self
-        return item
     }
 }
 

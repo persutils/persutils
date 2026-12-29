@@ -75,10 +75,4 @@ final class GraphView: NSView {
         ]
         hosting.rootView = UsageChart(bands: bands, range: -peak...peak, centred: true)
     }
-
-    func menuItem() -> NSMenuItem {
-        let item = NSMenuItem()
-        item.view = self
-        return item
-    }
 }
