@@ -2,9 +2,9 @@ import AppKit
 
 final class DiskMenu: NSObject, NSMenuDelegate {
     let menu = NSMenu()
-    private lazy var available = InfoRow("Available")
-    private lazy var used = InfoRow("Used")
-    private lazy var total = InfoRow("Total")
+    private lazy var available = InfoRow("Available", indented: true)
+    private lazy var used = InfoRow("Used", indented: true)
+    private lazy var total = InfoRow("Total", indented: true)
 
     override init() {
         super.init()

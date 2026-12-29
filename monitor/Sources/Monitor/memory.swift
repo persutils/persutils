@@ -67,7 +67,7 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
     private let names = ["Pressure", "App", "Wired", "Compressed", "Free", "Swap"]
     private lazy var graph = GraphView("Memory used, last 2 minutes")
     private var history: [Int] = []
-    private lazy var rows = names.map { InfoRow($0) }
+    private lazy var rows = names.map { InfoRow($0, indented: true) }
     private lazy var processRows = (0..<5).map { _ in InfoRow("…", indented: true) }
     private var timer: Timer?
     private var loading = false
