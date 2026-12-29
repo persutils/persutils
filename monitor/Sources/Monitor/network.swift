@@ -107,7 +107,7 @@ final class NetworkMenu: NSObject, NSMenuDelegate {
     private var sent: [Int] = []
     private lazy var download = InfoRow("Download", indented: true)
     private lazy var upload = InfoRow("Upload", indented: true)
-    private let dots = [CPUMenu.dot(.systemBlue), CPUMenu.dot(.systemRed)]
+    private let dots = [CPUMenu.dot(.systemBlue), CPUMenu.dot(.systemRed, "square.fill")]
     private lazy var header = TrafficRow(color: .secondaryLabelColor)
     private lazy var processRows = (0..<5).map { _ in TrafficRow() }
     private var timer: Timer?
