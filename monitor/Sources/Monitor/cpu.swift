@@ -14,29 +14,17 @@ enum CPU {
     }
 }
 
-final class CPUMenu: NSObject, NSMenuDelegate {
-    let menu = NSMenu()
-    private let names = ["User", "System", "Idle"]
-    private lazy var graph = GraphView("CPU use, last 2 minutes")
+final class CPUMenu: UsageMenu {
+    private static let names = ["User", "System", "Idle"]
     private var history: [Int] = []
     private var systemHistory: [Int] = []
-    private lazy var rows = names.map { InfoRow($0, indented: true) }
     private let dots = [CPUMenu.dot(.systemBlue), CPUMenu.dot(.systemRed, "square.fill"), nil]
-    private lazy var processRows = (0..<5).map { _ in InfoRow("…", indented: true) }
     private var shares: [Int?] = [nil, nil, nil]
-    private var timer: Timer?
-    private var loading = false
-    private var ticks = 0
 
-    override init() {
-        super.init()
-        menu.addItem(graph.menuItem())
-        rows.forEach { menu.addItem($0.menuItem()) }
-        menu.addItem(.separator())
-        processRows.forEach { menu.addItem($0.menuItem()) }
-        menu.addItem(.separator())
-        menu.addItem(ActivityMonitor.menuItem())
-        menu.delegate = self
+    init() {
+        super.init(graph: "CPU use, last 2 minutes", names: Self.names, processes: { Processes.topCPU($0) }) {
+            String(format: "%.1f%%", Double($0) / 10)
+        }
     }
 
     static func dot(_ color: NSColor, _ symbol: String = "circle.fill") -> NSImage? {
@@ -47,11 +35,11 @@ final class CPUMenu: NSObject, NSMenuDelegate {
 
     func record(_ shares: [Int?]) {
         self.shares = shares
-        if timer != nil { showShares() }
+        if isOpen { showValues() }
         guard let user = shares[0], let system = shares[1] else { return }
         history = Calculations.history(history, adding: user + system, limit: GraphView.samples)
         systemHistory = Calculations.history(systemHistory, adding: system, limit: GraphView.samples)
-        if timer != nil { graph.show(history, lower: systemHistory) }
+        if isOpen { showGraph() }
     }
 
     func clearHistory() {
@@ -60,60 +48,18 @@ final class CPUMenu: NSObject, NSMenuDelegate {
         shares = [nil, nil, nil]
     }
 
-    func preload() {
-        processRows.forEach { $0.show("…", "") }
-        refreshProcesses()
+    override func preload() {
+        clearProcesses()
+        super.preload()
     }
 
-    func menuWillOpen(_ menu: NSMenu) {
-        ticks = 0
+    override func showGraph() {
         graph.show(history, lower: systemHistory)
-        showShares()
-        refresh()
-        let timer = Timer(timeInterval: 2, target: self, selector: #selector(refresh), userInfo: nil, repeats: true)
-        timer.tolerance = 0.5
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
     }
 
-    func menuDidClose(_ menu: NSMenu) {
-        timer?.invalidate()
-        timer = nil
-    }
-
-    @objc private func refresh() {
-        if ticks % 5 == 0 { refreshProcesses() }
-        ticks += 1
-    }
-
-    private func showShares() {
+    override func showValues() {
         for (index, share) in shares.enumerated() {
-            rows[index].show(names[index], Calculations.percentText(share), icon: dots[index])
-        }
-    }
-
-    private func refreshProcesses() {
-        guard !loading else { return }
-        loading = true
-        let count = processRows.count
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let processes = Processes.topCPU(count)
-            RunLoop.main.perform(inModes: [.common]) {
-                MainActor.assumeIsolated { self?.show(processes) }
-            }
-        }
-    }
-
-    private func show(_ processes: [ProcessUsage]) {
-        loading = false
-        for (index, row) in processRows.enumerated() {
-            guard index < processes.count else {
-                row.show("–", "")
-                continue
-            }
-            let process = processes[index]
-            row.show(
-                process.name, String(format: "%.1f%%", Double(process.amount) / 10), icon: process.icon)
+            rows[index].show(Self.names[index], Calculations.percentText(share), icon: dots[index])
         }
     }
 }
