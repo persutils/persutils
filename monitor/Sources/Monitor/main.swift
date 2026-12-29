@@ -26,10 +26,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.isVisible = true
 
         let menu = NSMenu()
-        menu.addItem(withTitle: "Network", action: nil, keyEquivalent: "").submenu = networkMenu.menu
-        menu.addItem(withTitle: "Disk", action: nil, keyEquivalent: "").submenu = diskMenu.menu
-        menu.addItem(withTitle: "CPU", action: nil, keyEquivalent: "").submenu = cpuMenu.menu
-        menu.addItem(withTitle: "Memory", action: nil, keyEquivalent: "").submenu = memoryMenu.menu
+        let sections = [
+            ("Network", "arrow.up.arrow.down", networkMenu.menu),
+            ("Disk", "internaldrive", diskMenu.menu),
+            ("CPU", "cpu", cpuMenu.menu),
+            ("Memory", "memorychip", memoryMenu.menu),
+        ]
+        for (title, symbol, submenu) in sections {
+            let section = menu.addItem(withTitle: title, action: nil, keyEquivalent: "")
+            section.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            section.preferredImageVisibility = .visible
+            section.submenu = submenu
+        }
         menu.addItem(.separator())
         loginItem.target = self
         menu.addItem(loginItem)
