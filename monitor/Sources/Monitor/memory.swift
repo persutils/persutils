@@ -8,7 +8,7 @@ struct Memory {
 
     var used: UInt64 { app + wired + compressed }
     var free: UInt64 { total > used ? total - used : 0 }
-    var percentUsed: Int { Int((Double(used) / Double(total) * 100).rounded()) }
+    var percentUsed: Int? { Calculations.percent(Double(used), of: Double(total)) }
 
     init?(host: host_t) {
         var statistics = vm_statistics64()
