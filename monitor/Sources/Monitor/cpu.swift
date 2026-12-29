@@ -14,22 +14,6 @@ enum CPU {
     }
 }
 
-final class ActivityMonitor: NSObject {
-    private static let shared = ActivityMonitor()
-
-    static func menuItem() -> NSMenuItem {
-        let item = NSMenuItem(title: "Open Activity Monitor", action: #selector(ActivityMonitor.launch), keyEquivalent: "")
-        item.target = shared
-        return item
-    }
-
-    @objc private func launch() {
-        let workspace = NSWorkspace.shared
-        guard let url = workspace.urlForApplication(withBundleIdentifier: "com.apple.ActivityMonitor") else { return }
-        workspace.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
-    }
-}
-
 final class CPUMenu: NSObject, NSMenuDelegate {
     let menu = NSMenu()
     private let host: host_t

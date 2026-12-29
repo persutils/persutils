@@ -27,40 +27,6 @@ struct Memory {
     }
 }
 
-final class InfoRow: NSView {
-    private let name = NSTextField(labelWithString: "")
-    private let value = NSTextField(labelWithString: "")
-    private let icon = NSImageView(frame: NSRect(x: 14, y: 3, width: 16, height: 16))
-
-    init(_ title: String, indented: Bool = false) {
-        super.init(frame: NSRect(x: 0, y: 0, width: 260, height: 22))
-        name.frame = NSRect(x: indented ? 36 : 14, y: 3, width: indented ? 148 : 170, height: 17)
-        name.lineBreakMode = .byTruncatingMiddle
-        value.frame = NSRect(x: 116, y: 3, width: 130, height: 17)
-        value.alignment = .right
-        name.font = .menuFont(ofSize: 0)
-        value.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
-        addSubview(icon)
-        addSubview(name)
-        addSubview(value)
-        show(title, "")
-    }
-
-    required init?(coder: NSCoder) { nil }
-
-    func show(_ title: String, _ text: String, icon image: NSImage? = nil) {
-        icon.image = image
-        name.stringValue = title
-        value.stringValue = text
-    }
-
-    func menuItem() -> NSMenuItem {
-        let item = NSMenuItem()
-        item.view = self
-        return item
-    }
-}
-
 final class MemoryMenu: NSObject, NSMenuDelegate {
     let menu = NSMenu()
     private let host: host_t
