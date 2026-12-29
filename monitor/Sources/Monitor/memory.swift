@@ -30,15 +30,17 @@ struct Memory {
 final class InfoRow: NSView {
     private let name = NSTextField(labelWithString: "")
     private let value = NSTextField(labelWithString: "")
+    private let icon = NSImageView(frame: NSRect(x: 14, y: 3, width: 16, height: 16))
 
-    init(_ title: String) {
+    init(_ title: String, indented: Bool = false) {
         super.init(frame: NSRect(x: 0, y: 0, width: 260, height: 22))
-        name.frame = NSRect(x: 14, y: 3, width: 170, height: 17)
+        name.frame = NSRect(x: indented ? 36 : 14, y: 3, width: indented ? 148 : 170, height: 17)
         name.lineBreakMode = .byTruncatingMiddle
         value.frame = NSRect(x: 116, y: 3, width: 130, height: 17)
         value.alignment = .right
         name.font = .menuFont(ofSize: 0)
         value.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        addSubview(icon)
         addSubview(name)
         addSubview(value)
         show(title, "")
@@ -46,7 +48,8 @@ final class InfoRow: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    func show(_ title: String, _ text: String) {
+    func show(_ title: String, _ text: String, icon image: NSImage? = nil) {
+        icon.image = image
         name.stringValue = title
         value.stringValue = text
     }
@@ -63,7 +66,7 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
     private let host: host_t
     private let names = ["App", "Wired", "Compressed", "Free", "Swap"]
     private lazy var rows = names.map { InfoRow($0) }
-    private lazy var processRows = (0..<5).map { _ in InfoRow("…") }
+    private lazy var processRows = (0..<5).map { _ in InfoRow("…", indented: true) }
     private var timer: Timer?
     private var loading = false
     private var ticks = 0
@@ -134,7 +137,7 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
                 continue
             }
             let process = processes[index]
-            row.show(process.name, Calculations.memoryText(process.amount))
+            row.show(process.name, Calculations.memoryText(process.amount), icon: process.icon)
         }
     }
 

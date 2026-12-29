@@ -35,7 +35,7 @@ final class CPUMenu: NSObject, NSMenuDelegate {
     private let host: host_t
     private let names = ["User", "System", "Idle"]
     private lazy var rows = names.map { InfoRow($0) }
-    private lazy var processRows = (0..<5).map { _ in InfoRow("…") }
+    private lazy var processRows = (0..<5).map { _ in InfoRow("…", indented: true) }
     private var previous: [natural_t]?
     private var timer: Timer?
     private var loading = false
@@ -104,7 +104,8 @@ final class CPUMenu: NSObject, NSMenuDelegate {
                 continue
             }
             let process = processes[index]
-            row.show(process.name, String(format: "%.1f%%", Double(process.amount) / 10))
+            row.show(
+                process.name, String(format: "%.1f%%", Double(process.amount) / 10), icon: process.icon)
         }
     }
 }

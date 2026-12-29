@@ -4,6 +4,7 @@ struct ProcessUsage: Equatable {
     let name: String
     let amount: UInt64
     var pid: pid_t = 0
+    var icon: NSImage? = nil
 }
 
 enum Processes {
@@ -32,15 +33,24 @@ enum Processes {
     }
 
     static func named(_ process: ProcessUsage) -> ProcessUsage {
-        guard let name = NSRunningApplication(processIdentifier: process.pid)?.localizedName else { return process }
-        return ProcessUsage(name: name, amount: process.amount, pid: process.pid)
+        guard let app = NSRunningApplication(processIdentifier: process.pid) else { return process }
+        let name = app.localizedName ?? process.name
+        return ProcessUsage(name: name, amount: process.amount, pid: process.pid, icon: ownIcon(of: app))
+    }
+
+    static func ownIcon(of app: NSRunningApplication) -> NSImage? {
+        guard let url = app.bundleURL, let bundle = Bundle(url: url),
+              ["CFBundleIconName", "CFBundleIconFile"].contains(where: { bundle.object(forInfoDictionaryKey: $0) != nil })
+        else { return nil }
+        return app.icon
     }
 
     static func grouped(_ processes: [ProcessUsage], count: Int) -> [ProcessUsage] {
         let groups = Dictionary(grouping: processes, by: \.name).map { name, group in
             ProcessUsage(
                 name: group.count > 1 ? "\(name) (\(group.count))" : name,
-                amount: group.reduce(0) { $0 + $1.amount }
+                amount: group.reduce(0) { $0 + $1.amount },
+                icon: group.compactMap(\.icon).first
             )
         }
         return Array(groups.sorted { ($0.amount, $1.name) > ($1.amount, $0.name) }.prefix(count))
