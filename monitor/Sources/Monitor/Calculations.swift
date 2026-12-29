@@ -1,0 +1,31 @@
+import Foundation
+
+enum Calculations {
+    static func percent(_ part: Double, of whole: Double) -> Int? {
+        whole > 0 ? Int((part / whole * 100).rounded()) : nil
+    }
+
+    static func diskUsedPercent(total: Int, available: Int64) -> Int? {
+        percent(Double(total) - Double(available), of: Double(total))
+    }
+
+    static func cpuUsedPercent(ticks: [UInt32], previous: [UInt32], idle: Int) -> Int? {
+        let deltas = zip(ticks, previous).map { Double($0 &- $1) }
+        let total = deltas.reduce(0, +)
+        return percent(total - deltas[idle], of: total)
+    }
+
+    static func counterIncrease(_ new: UInt32, _ old: UInt32) -> Double {
+        let difference = new &- old
+        return difference < 1 << 31 ? Double(difference) : 0
+    }
+
+    static func percentText(_ value: Int?) -> String {
+        value.map { "\($0)%" } ?? "–"
+    }
+
+    static func rateText(_ bytes: Double?) -> String {
+        guard let bytes else { return "–" }
+        return bytes < 1e6 ? "\(Int((bytes / 1e3).rounded()))K" : String(format: "%.1fM", bytes / 1e6)
+    }
+}

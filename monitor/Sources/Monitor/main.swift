@@ -39,22 +39,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func update() {
         let speed = networkSpeed()
-        let network = "↑\(rate(speed?.up)) ↓\(rate(speed?.down))"
-        let memory = Memory(host: host)?.percentUsed
-        item.button?.title = "\(network)  SSD \(percent(disk))  CPU \(percent(cpuUsed()))  MEM \(percent(memory))"
+        let network = "↑\(Calculations.rateText(speed?.up)) ↓\(Calculations.rateText(speed?.down))"
+        let ssd = Calculations.percentText(disk)
+        let cpu = Calculations.percentText(cpuUsed())
+        let memory = Calculations.percentText(Memory(host: host)?.percentUsed)
+        item.button?.title = "\(network)  SSD \(ssd)  CPU \(cpu)  MEM \(memory)"
     }
 
     @objc private func updateDisk() {
         disk = diskUsed()
-    }
-
-    private func percent(_ value: Int?) -> String {
-        value.map { "\($0)%" } ?? "–"
-    }
-
-    private func rate(_ bytes: Double?) -> String {
-        guard let bytes else { return "–" }
-        return bytes < 1e6 ? "\(Int((bytes / 1e3).rounded()))K" : String(format: "%.1fM", bytes / 1e6)
     }
 
     private func interfaceCounters() -> [String: Counters]? {
@@ -85,17 +78,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard let previousTime, time > previousTime else { return nil }
 
-        func increase(_ new: UInt32, _ old: UInt32) -> Double {
-            let difference = new &- old
-            return difference < 1 << 31 ? Double(difference) : 0
-        }
-
         var up = 0.0
         var down = 0.0
         for (name, new) in counters {
             guard let old = previousCounters[name] else { continue }
-            up += increase(new.sent, old.sent)
-            down += increase(new.received, old.received)
+            up += Calculations.counterIncrease(new.sent, old.sent)
+            down += Calculations.counterIncrease(new.received, old.received)
         }
         return (up / (time - previousTime), down / (time - previousTime))
     }
@@ -103,10 +91,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func diskUsed() -> Int? {
         let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
         guard let values = try? URL(fileURLWithPath: "/").resourceValues(forKeys: keys),
-              let total = values.volumeTotalCapacity, total > 0,
+              let total = values.volumeTotalCapacity,
               let available = values.volumeAvailableCapacityForImportantUsage
         else { return nil }
-        return Int(((1 - Double(available) / Double(total)) * 100).rounded())
+        return Calculations.diskUsedPercent(total: total, available: available)
     }
 
     private func cpuUsed() -> Int? {
@@ -122,11 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let ticks = [load.cpu_ticks.0, load.cpu_ticks.1, load.cpu_ticks.2, load.cpu_ticks.3]
         defer { previousTicks = ticks }
         guard let previousTicks else { return nil }
-
-        let deltas = zip(ticks, previousTicks).map { Double($0 &- $1) }
-        let total = deltas.reduce(0, +)
-        guard total > 0 else { return nil }
-        return Int(((total - deltas[Int(CPU_STATE_IDLE)]) / total * 100).rounded())
+        return Calculations.cpuUsedPercent(ticks: ticks, previous: previousTicks, idle: Int(CPU_STATE_IDLE))
     }
 }
 

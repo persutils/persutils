@@ -2,6 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 scratch="$HOME/Library/Caches/persutils/monitor"
+swift test --scratch-path "$scratch"
 swift build -c release --scratch-path "$scratch"
 binary="$(swift build -c release --scratch-path "$scratch" --show-bin-path)/Monitor"
 app="$HOME/Applications/Monitor.app"

@@ -1,0 +1,27 @@
+import Testing
+@testable import Monitor
+
+@Test func percentages() {
+    #expect(Calculations.percent(16.6, of: 24) == 69)
+    #expect(Calculations.percent(1, of: 0) == nil)
+    #expect(Calculations.diskUsedPercent(total: 1000, available: 337) == 66)
+}
+
+@Test func processorUse() {
+    #expect(Calculations.cpuUsedPercent(ticks: [130, 60, 850, 60], previous: [100, 50, 800, 50], idle: 2) == 50)
+    #expect(Calculations.cpuUsedPercent(ticks: [9, 0, 10, 0], previous: [.max, 0, 0, 0], idle: 2) == 50)
+    #expect(Calculations.cpuUsedPercent(ticks: [1, 1, 1, 1], previous: [1, 1, 1, 1], idle: 2) == nil)
+}
+
+@Test func networkCounters() {
+    #expect(Calculations.counterIncrease(5, .max - 4) == 10)
+    #expect(Calculations.counterIncrease(0, 1000) == 0)
+}
+
+@Test func text() {
+    #expect(Calculations.percentText(69) == "69%")
+    #expect(Calculations.percentText(nil) == "–")
+    #expect(Calculations.rateText(97_000) == "97K")
+    #expect(Calculations.rateText(5_900_000) == "5.9M")
+    #expect(Calculations.rateText(nil) == "–")
+}
