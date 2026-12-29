@@ -34,10 +34,10 @@ enum Processes {
 
     static func named(_ process: ProcessUsage) -> ProcessUsage {
         guard let app = NSRunningApplication(processIdentifier: process.pid) else {
-            let name = fullName(process.name, path: path(of: process.pid))
+            let name = short(fullName(process.name, path: path(of: process.pid)))
             return ProcessUsage(name: name, amount: process.amount, pid: process.pid)
         }
-        let name = app.localizedName ?? process.name
+        let name = short(app.localizedName ?? process.name)
         return ProcessUsage(name: name, amount: process.amount, pid: process.pid, icon: ownIcon(of: app))
     }
 
@@ -50,6 +50,11 @@ enum Processes {
     static func fullName(_ name: String, path: String?) -> String {
         guard let last = path?.split(separator: "/").last, last.hasPrefix(name) else { return name }
         return String(last)
+    }
+
+    static func short(_ name: String) -> String {
+        let prefix = "com.apple."
+        return name.hasPrefix(prefix) && name != prefix ? String(name.dropFirst(prefix.count)) : name
     }
 
     static func ownIcon(of app: NSRunningApplication) -> NSImage? {
