@@ -1,9 +1,13 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
+scratch="$HOME/Library/Caches/persutils/monitor"
+swift build -c release --scratch-path "$scratch"
+binary="$(swift build -c release --scratch-path "$scratch" --show-bin-path)/Monitor"
 app="$HOME/Applications/Monitor.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
+cp "$binary" "$app/Contents/MacOS/Monitor"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -24,5 +28,4 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
-swiftc -O -target arm64-apple-macos27.0 *.swift -o "$app/Contents/MacOS/Monitor"
 codesign --force --sign - "$app"
