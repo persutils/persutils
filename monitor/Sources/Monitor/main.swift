@@ -8,6 +8,7 @@ private struct Counters {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let host = mach_host_self()
+    private lazy var networkMenu = NetworkMenu()
     private lazy var cpuMenu = CPUMenu(host: host)
     private lazy var memoryMenu = MemoryMenu(host: host)
     private var previousTicks: [natural_t]?
@@ -22,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.isVisible = true
 
         let menu = NSMenu()
+        menu.addItem(withTitle: "Network", action: nil, keyEquivalent: "").submenu = networkMenu.menu
         menu.addItem(withTitle: "CPU", action: nil, keyEquivalent: "").submenu = cpuMenu.menu
         menu.addItem(withTitle: "Memory", action: nil, keyEquivalent: "").submenu = memoryMenu.menu
         menu.addItem(.separator())
@@ -83,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func update() {
         let speed = networkSpeed()
+        networkMenu.show(down: speed?.down, up: speed?.up)
         item.button?.image = StatusImage.make(
             up: Calculations.rateText(speed?.up),
             down: Calculations.rateText(speed?.down),
