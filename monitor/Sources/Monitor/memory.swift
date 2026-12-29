@@ -21,7 +21,7 @@ struct Memory {
         guard result == KERN_SUCCESS else { return nil }
 
         let page = UInt64(sysconf(_SC_PAGESIZE))
-        app = (UInt64(statistics.internal_page_count) - UInt64(statistics.purgeable_count)) * page
+        app = UInt64(max(Int64(statistics.internal_page_count) - Int64(statistics.purgeable_count), 0)) * page
         wired = UInt64(statistics.wire_count) * page
         compressed = UInt64(statistics.compressor_page_count) * page
     }
