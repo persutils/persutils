@@ -17,7 +17,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         item.behavior = [.removalAllowed, .terminationOnRemoval]
         item.isVisible = true
-        item.button?.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
 
         let menu = NSMenu()
         menu.addItem(withTitle: "Memory", action: nil, keyEquivalent: "").submenu = memoryMenu.menu
@@ -39,11 +38,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func update() {
         let speed = networkSpeed()
-        let network = "↑\(Calculations.rateText(speed?.up)) ↓\(Calculations.rateText(speed?.down))"
-        let ssd = Calculations.percentText(disk)
-        let cpu = Calculations.percentText(cpuUsed())
-        let memory = Calculations.percentText(Memory(host: host)?.percentUsed)
-        item.button?.title = "\(network)  SSD \(ssd)  CPU \(cpu)  MEM \(memory)"
+        item.button?.image = StatusImage.make(
+            up: Calculations.rateText(speed?.up),
+            down: Calculations.rateText(speed?.down),
+            ssd: Calculations.percentText(disk),
+            cpu: Calculations.percentText(cpuUsed()),
+            memory: Calculations.percentText(Memory(host: host)?.percentUsed)
+        )
     }
 
     @objc private func updateDisk() {

@@ -49,3 +49,11 @@ import Testing
         ProcessMemory(name: "Agent", bytes: 150),
     ])
 }
+
+@Test func statusImage() {
+    let idle = StatusImage.make(up: "0K", down: "0K", ssd: "1%", cpu: "1%", memory: "1%")
+    let busy = StatusImage.make(up: "888.8M", down: "888.8M", ssd: "100%", cpu: "100%", memory: "100%")
+    #expect(idle.size == busy.size)
+    #expect(idle.size.height == 22)
+    #expect(idle.isTemplate)
+}
