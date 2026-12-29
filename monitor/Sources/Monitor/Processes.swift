@@ -19,17 +19,22 @@ enum Processes {
     private static func top(
         _ count: Int, _ arguments: [String], _ parse: (String) -> [ProcessUsage]
     ) -> [ProcessUsage] {
+        guard let result = output(of: "/usr/bin/top", arguments + ["-n", "20"]) else { return [] }
+        let processes = parse(result.text).filter { $0.pid != result.pid }
+        return grouped(processes.map(named), count: count)
+    }
+
+    static func output(of tool: String, _ arguments: [String]) -> (text: String, pid: pid_t)? {
         let task = Process()
         let pipe = Pipe()
-        task.executableURL = URL(fileURLWithPath: "/usr/bin/top")
-        task.arguments = arguments + ["-n", "20"]
+        task.executableURL = URL(fileURLWithPath: tool)
+        task.arguments = arguments
         task.standardOutput = pipe
         task.standardError = FileHandle.nullDevice
-        do { try task.run() } catch { return [] }
+        do { try task.run() } catch { return nil }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         task.waitUntilExit()
-        let processes = parse(String(decoding: data, as: UTF8.self)).filter { $0.pid != task.processIdentifier }
-        return grouped(processes.map(named), count: count)
+        return (String(decoding: data, as: UTF8.self), task.processIdentifier)
     }
 
     static func named(_ process: ProcessUsage) -> ProcessUsage {

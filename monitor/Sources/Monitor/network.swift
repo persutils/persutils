@@ -11,16 +11,9 @@ struct ProcessTraffic: Equatable {
 
 enum Traffic {
     static func top(_ count: Int) -> [ProcessTraffic] {
-        let task = Process()
-        let pipe = Pipe()
-        task.executableURL = URL(fileURLWithPath: "/usr/bin/nettop")
-        task.arguments = ["-P", "-n", "-d", "-L", "2", "-s", "1", "-x", "-J", "bytes_in,bytes_out"]
-        task.standardOutput = pipe
-        task.standardError = FileHandle.nullDevice
-        do { try task.run() } catch { return [] }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        task.waitUntilExit()
-        return grouped(parse(String(decoding: data, as: UTF8.self)).map(named), count: count)
+        let arguments = ["-P", "-n", "-d", "-L", "2", "-s", "1", "-x", "-J", "bytes_in,bytes_out"]
+        guard let result = Processes.output(of: "/usr/bin/nettop", arguments) else { return [] }
+        return grouped(parse(result.text).map(named), count: count)
     }
 
     static func named(_ process: ProcessTraffic) -> ProcessTraffic {
