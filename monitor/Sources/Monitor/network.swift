@@ -17,13 +17,9 @@ enum Traffic {
     }
 
     static func named(_ process: ProcessTraffic) -> ProcessTraffic {
-        guard let app = NSRunningApplication(processIdentifier: process.pid) else {
-            let full = Processes.fullName(process.name, path: Processes.path(of: process.pid))
-            let name = Processes.short(full)
-            return ProcessTraffic(name: name, down: process.down, up: process.up, pid: process.pid)
-        }
-        let name = Processes.short(app.localizedName ?? process.name)
-        return ProcessTraffic(name: name, down: process.down, up: process.up, pid: process.pid, icon: Processes.ownIcon(of: app))
+        let identity = Processes.identity(process.name, pid: process.pid)
+        return ProcessTraffic(
+            name: identity.name, down: process.down, up: process.up, pid: process.pid, icon: identity.icon)
     }
 
     static func grouped(_ processes: [ProcessTraffic], count: Int) -> [ProcessTraffic] {
