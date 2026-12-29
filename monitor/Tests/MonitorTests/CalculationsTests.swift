@@ -64,3 +64,13 @@ import Testing
     let output = "PID    %CPU COMMAND\n5      0.0  idle\n\nPID    %CPU COMMAND\n7      14.2 Safari\n"
     #expect(Processes.parseCPU(output) == [ProcessUsage(name: "Safari", amount: 142, pid: 7)])
 }
+
+@Test func networkTraffic() {
+    let output = ",bytes_in,bytes_out,\nold.9,5,5,\n,bytes_in,bytes_out,\ncom.apple.Web.26,10,20,\nArqAgent.27,1,100,\nidle.3,0,0,\n"
+    #expect(Traffic.grouped(Traffic.parse(output), count: 5) == [
+        ProcessTraffic(name: "ArqAgent", down: 1, up: 100),
+        ProcessTraffic(name: "com.apple.Web", down: 10, up: 20),
+    ])
+    #expect(Traffic.text(491) == "491B")
+    #expect(Traffic.text(5_000_000) == "5.0M")
+}

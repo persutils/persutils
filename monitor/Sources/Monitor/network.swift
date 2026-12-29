@@ -1,0 +1,157 @@
+import AppKit
+
+struct ProcessTraffic: Equatable {
+    let name: String
+    let down: UInt64
+    let up: UInt64
+    var pid: pid_t = 0
+    var total: UInt64 { down + up }
+}
+
+enum Traffic {
+    static func top(_ count: Int) -> [ProcessTraffic] {
+        let task = Process()
+        let pipe = Pipe()
+        task.executableURL = URL(fileURLWithPath: "/usr/bin/nettop")
+        task.arguments = ["-P", "-n", "-d", "-L", "2", "-s", "1", "-x", "-J", "bytes_in,bytes_out"]
+        task.standardOutput = pipe
+        task.standardError = FileHandle.nullDevice
+        do { try task.run() } catch { return [] }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        task.waitUntilExit()
+        return grouped(parse(String(decoding: data, as: UTF8.self)).map(named), count: count)
+    }
+
+    static func named(_ process: ProcessTraffic) -> ProcessTraffic {
+        guard let name = NSRunningApplication(processIdentifier: process.pid)?.localizedName else { return process }
+        return ProcessTraffic(name: name, down: process.down, up: process.up, pid: process.pid)
+    }
+
+    static func grouped(_ processes: [ProcessTraffic], count: Int) -> [ProcessTraffic] {
+        let active = processes.filter { $0.total > 0 }
+        let groups = Dictionary(grouping: active, by: \.name).map { name, group in
+            ProcessTraffic(
+                name: group.count > 1 ? "\(name) (\(group.count))" : name,
+                down: group.reduce(0) { $0 + $1.down },
+                up: group.reduce(0) { $0 + $1.up }
+            )
+        }
+        return Array(groups.sorted { ($0.total, $1.name) > ($1.total, $0.name) }.prefix(count))
+    }
+
+    static func parse(_ output: String) -> [ProcessTraffic] {
+        let lines = output.split(separator: "\n")
+        guard let header = lines.lastIndex(where: { $0.contains("bytes_in") }) else { return [] }
+        return lines[(header + 1)...].compactMap { line in
+            let fields = line.split(separator: ",")
+            guard fields.count == 3, let dot = fields[0].lastIndex(of: "."),
+                  let pid = pid_t(fields[0][dot...].dropFirst()),
+                  let down = UInt64(fields[1]), let up = UInt64(fields[2])
+            else { return nil }
+            return ProcessTraffic(name: String(fields[0][..<dot]), down: down, up: up, pid: pid)
+        }
+    }
+
+    static func text(_ bytes: UInt64) -> String {
+        bytes < 1000 ? "\(bytes)B" : Calculations.rateText(Double(bytes))
+    }
+}
+
+private final class TrafficRow: NSView {
+    private let labels = (0..<3).map { _ in NSTextField(labelWithString: "") }
+
+    init(color: NSColor = .labelColor) {
+        super.init(frame: NSRect(x: 0, y: 0, width: 260, height: 22))
+        let columns: [(x: CGFloat, width: CGFloat)] = [(14, 148), (162, 42), (204, 42)]
+        for (label, column) in zip(labels, columns) {
+            label.frame = NSRect(x: column.x, y: 3, width: column.width, height: 17)
+            label.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+            label.textColor = color
+            label.alignment = .right
+            addSubview(label)
+        }
+        labels[0].alignment = .left
+        labels[0].font = .menuFont(ofSize: 0)
+        labels[0].lineBreakMode = .byTruncatingMiddle
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func show(_ name: String, _ down: String, _ up: String) {
+        for (label, text) in zip(labels, [name, down, up]) {
+            label.stringValue = text
+        }
+    }
+
+    func menuItem() -> NSMenuItem {
+        let item = NSMenuItem()
+        item.view = self
+        return item
+    }
+}
+
+final class NetworkMenu: NSObject, NSMenuDelegate {
+    let menu = NSMenu()
+    private lazy var download = InfoRow("Download")
+    private lazy var upload = InfoRow("Upload")
+    private lazy var header = TrafficRow(color: .secondaryLabelColor)
+    private lazy var processRows = (0..<5).map { _ in TrafficRow() }
+    private var timer: Timer?
+    private var loading = false
+
+    override init() {
+        super.init()
+        menu.addItem(download.menuItem())
+        menu.addItem(upload.menuItem())
+        menu.addItem(.separator())
+        header.show("", "↓", "↑")
+        menu.addItem(header.menuItem())
+        processRows.forEach { menu.addItem($0.menuItem()) }
+        menu.addItem(.separator())
+        menu.addItem(ActivityMonitor.menuItem())
+        menu.delegate = self
+    }
+
+    func show(down: Double?, up: Double?) {
+        download.show("Download", Calculations.rateText(down))
+        upload.show("Upload", Calculations.rateText(up))
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        processRows.forEach { $0.show("…", "", "") }
+        refresh()
+        let timer = Timer(timeInterval: 10, target: self, selector: #selector(refresh), userInfo: nil, repeats: true)
+        timer.tolerance = 1
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        timer?.invalidate()
+        timer = nil
+    }
+
+    @objc private func refresh() {
+        guard !loading else { return }
+        loading = true
+        let count = processRows.count
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let processes = Traffic.top(count)
+            RunLoop.main.perform(inModes: [.common]) {
+                MainActor.assumeIsolated { self?.show(processes) }
+            }
+        }
+    }
+
+    private func show(_ processes: [ProcessTraffic]) {
+        loading = false
+        for (index, row) in processRows.enumerated() {
+            guard index < processes.count else {
+                row.show("–", "", "")
+                continue
+            }
+            let process = processes[index]
+            row.show(process.name, Traffic.text(process.down), Traffic.text(process.up))
+        }
+    }
+}
