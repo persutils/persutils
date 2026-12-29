@@ -10,10 +10,12 @@ struct ProcessTraffic: Equatable {
 }
 
 enum Traffic {
-    static func top(_ count: Int) -> [ProcessTraffic] {
+    static func top(_ count: Int) -> [ProcessTraffic]? {
         let arguments = ["-P", "-n", "-d", "-L", "2", "-s", "1", "-x", "-J", "bytes_in,bytes_out"]
-        guard let result = Processes.output(of: "/usr/bin/nettop", arguments) else { return [] }
-        return grouped(parse(result.text).map(named), count: count)
+        guard let result = Processes.output(of: "/usr/bin/nettop", arguments) else { return nil }
+        let processes = parse(result.text)
+        guard !processes.isEmpty else { return nil }
+        return grouped(processes.map(named), count: count)
     }
 
     static func named(_ process: ProcessTraffic) -> ProcessTraffic {
@@ -199,11 +201,12 @@ final class NetworkMenu: NSObject, NSMenuDelegate {
         }
     }
 
-    private func show(_ processes: [ProcessTraffic]) {
+    private func show(_ found: [ProcessTraffic]?) {
         loading = false
+        let processes = found ?? []
         for (index, row) in processRows.enumerated() {
             guard index < processes.count else {
-                row.show("–", "", "")
+                row.show(found == nil && index == 0 ? "Unavailable" : "–", "", "")
                 continue
             }
             let process = processes[index]
