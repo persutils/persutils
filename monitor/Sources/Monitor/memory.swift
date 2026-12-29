@@ -27,7 +27,7 @@ struct Memory {
     }
 }
 
-private final class InfoRow: NSView {
+final class InfoRow: NSView {
     private let name = NSTextField(labelWithString: "")
     private let value = NSTextField(labelWithString: "")
 
@@ -75,9 +75,7 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         processRows.forEach { menu.addItem($0.menuItem()) }
         menu.addItem(.separator())
-        let open = NSMenuItem(title: "Open Activity Monitor", action: #selector(openActivityMonitor), keyEquivalent: "")
-        open.target = self
-        menu.addItem(open)
+        menu.addItem(ActivityMonitor.menuItem())
         menu.delegate = self
     }
 
@@ -124,7 +122,7 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
         }
     }
 
-    private func show(_ processes: [ProcessMemory]) {
+    private func show(_ processes: [ProcessUsage]) {
         loading = false
         for (index, row) in processRows.enumerated() {
             guard index < processes.count else {
@@ -132,14 +130,8 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
                 continue
             }
             let process = processes[index]
-            row.show(process.name, Calculations.memoryText(process.bytes))
+            row.show(process.name, Calculations.memoryText(process.amount))
         }
-    }
-
-    @objc private func openActivityMonitor() {
-        let workspace = NSWorkspace.shared
-        guard let url = workspace.urlForApplication(withBundleIdentifier: "com.apple.ActivityMonitor") else { return }
-        workspace.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
     }
 
     private func swapUsage() -> (used: UInt64, total: UInt64)? {

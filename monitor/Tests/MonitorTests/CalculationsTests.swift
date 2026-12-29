@@ -30,9 +30,9 @@ import Testing
 @Test func processList() {
     let output = "PhysMem: 16G used\n\nPID    MEM    COMMAND\n501    2945M+ Safari Web Conte\n88*    2G     ArqAgent\n7      512K   mdworker\n"
     #expect(Processes.parseMemory(output) == [
-        ProcessMemory(name: "Safari Web Conte", bytes: 2945 << 20, pid: 501),
-        ProcessMemory(name: "ArqAgent", bytes: 2 << 30, pid: 88),
-        ProcessMemory(name: "mdworker", bytes: 512 << 10, pid: 7),
+        ProcessUsage(name: "Safari Web Conte", amount: 2945 << 20, pid: 501),
+        ProcessUsage(name: "ArqAgent", amount: 2 << 30, pid: 88),
+        ProcessUsage(name: "mdworker", amount: 512 << 10, pid: 7),
     ])
     #expect(Calculations.memoryText(409 << 20) == "409 MB")
     #expect(Calculations.memoryText(2 << 30) == "2.0 GB")
@@ -40,14 +40,14 @@ import Testing
 
 @Test func processGroups() {
     let processes = [
-        ProcessMemory(name: "Web", bytes: 100, pid: 1),
-        ProcessMemory(name: "Agent", bytes: 150, pid: 2),
-        ProcessMemory(name: "Web", bytes: 100, pid: 3),
-        ProcessMemory(name: "Small", bytes: 10, pid: 4),
+        ProcessUsage(name: "Web", amount: 100, pid: 1),
+        ProcessUsage(name: "Agent", amount: 150, pid: 2),
+        ProcessUsage(name: "Web", amount: 100, pid: 3),
+        ProcessUsage(name: "Small", amount: 10, pid: 4),
     ]
     #expect(Processes.grouped(processes, count: 2) == [
-        ProcessMemory(name: "Web (2)", bytes: 200),
-        ProcessMemory(name: "Agent", bytes: 150),
+        ProcessUsage(name: "Web (2)", amount: 200),
+        ProcessUsage(name: "Agent", amount: 150),
     ])
 }
 
@@ -57,4 +57,10 @@ import Testing
     #expect(idle.size == busy.size)
     #expect(idle.size.height == 22)
     #expect(idle.isTemplate)
+}
+
+@Test func processorShares() {
+    #expect(Calculations.cpuShares(ticks: [8, 4, 86, 2], previous: [0, 0, 0, 0]) == [10, 4, 86])
+    let output = "PID    %CPU COMMAND\n5      0.0  idle\n\nPID    %CPU COMMAND\n7      14.2 Safari\n"
+    #expect(Processes.parseCPU(output) == [ProcessUsage(name: "Safari", amount: 142, pid: 7)])
 }

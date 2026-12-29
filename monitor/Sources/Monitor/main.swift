@@ -8,6 +8,7 @@ private struct Counters {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let host = mach_host_self()
+    private lazy var cpuMenu = CPUMenu(host: host)
     private lazy var memoryMenu = MemoryMenu(host: host)
     private var previousTicks: [natural_t]?
     private var previousCounters: [String: Counters] = [:]
@@ -21,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.isVisible = true
 
         let menu = NSMenu()
+        menu.addItem(withTitle: "CPU", action: nil, keyEquivalent: "").submenu = cpuMenu.menu
         menu.addItem(withTitle: "Memory", action: nil, keyEquivalent: "").submenu = memoryMenu.menu
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Monitor", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -136,16 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func cpuUsed() -> Int? {
-        var load = host_cpu_load_info()
-        var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.size / MemoryLayout<integer_t>.size)
-        let result = withUnsafeMutablePointer(to: &load) { pointer in
-            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                host_statistics(host, HOST_CPU_LOAD_INFO, $0, &count)
-            }
-        }
-        guard result == KERN_SUCCESS else { return nil }
-
-        let ticks = [load.cpu_ticks.0, load.cpu_ticks.1, load.cpu_ticks.2, load.cpu_ticks.3]
+        guard let ticks = CPU.ticks(host: host) else { return nil }
         defer { previousTicks = ticks }
         guard let previousTicks else { return nil }
         return Calculations.cpuUsedPercent(ticks: ticks, previous: previousTicks, idle: Int(CPU_STATE_IDLE))
