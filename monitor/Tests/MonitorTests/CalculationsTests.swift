@@ -80,3 +80,8 @@ import Testing
     #expect(Calculations.storageText(994_662_584_320) == "995 GB")
     #expect(Calculations.storageText(nil) == "–")
 }
+
+@Test func usageHistory() {
+    #expect(Calculations.history([], adding: 5, limit: 2) == [5])
+    #expect(Calculations.history([1, 2], adding: 3, limit: 2) == [2, 3])
+}

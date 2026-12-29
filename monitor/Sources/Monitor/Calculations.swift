@@ -35,6 +35,10 @@ enum Calculations {
         bytes.map { String(format: "%.0f GB", Double($0) / 1e9) } ?? "–"
     }
 
+    static func history(_ values: [Int], adding value: Int, limit: Int) -> [Int] {
+        Array((values + [value]).suffix(limit))
+    }
+
     static func percentText(_ value: Int?) -> String {
         value.map { "\($0)%" } ?? "–"
     }

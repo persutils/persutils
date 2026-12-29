@@ -93,6 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             timers.forEach { $0.invalidate() }
             timers = []
             previousTicks = nil
+            cpuMenu.clearHistory()
             previousCounters = [:]
             previousTime = nil
         } else if timers.isEmpty {
@@ -115,11 +116,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func update() {
         let speed = networkSpeed()
         networkMenu.show(down: speed?.down, up: speed?.up)
+        let cpu = cpuUsed()
+        cpuMenu.record(cpu)
         item.button?.image = StatusImage.make(
             up: Calculations.rateText(speed?.up),
             down: Calculations.rateText(speed?.down),
             ssd: Calculations.percentText(disk),
-            cpu: Calculations.percentText(cpuUsed()),
+            cpu: Calculations.percentText(cpu),
             memory: Calculations.percentText(Memory(host: host)?.percentUsed)
         )
     }
