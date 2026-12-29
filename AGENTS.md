@@ -33,6 +33,7 @@ Small macOS utilities. One folder per app.
 ## Privacy
 - No personal information in code, commits, branches or pull requests.
 - Commit as `persutils <noreply@persutils.invalid>` with `TZ=UTC`.
+- Squash merges on `main` show the publishing app's bot as author.
 - Commits and pull requests have a heading only, with no body.
 - No tool attribution, co-author trailers, session links or conversational text.
 
