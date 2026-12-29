@@ -4,6 +4,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let host = mach_host_self()
     private var previousTicks: [natural_t]?
+    private var disk: Int?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         item.behavior = [.removalAllowed, .terminationOnRemoval]
@@ -14,18 +15,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(withTitle: "Quit Monitor", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
 
+        updateDisk()
         update()
-        let timer = Timer(timeInterval: 2, target: self, selector: #selector(update), userInfo: nil, repeats: true)
-        timer.tolerance = 0.5
+        schedule(every: 2, tolerance: 0.5, #selector(update))
+        schedule(every: 30, tolerance: 3, #selector(updateDisk))
+    }
+
+    private func schedule(every interval: TimeInterval, tolerance: TimeInterval, _ action: Selector) {
+        let timer = Timer(timeInterval: interval, target: self, selector: action, userInfo: nil, repeats: true)
+        timer.tolerance = tolerance
         RunLoop.main.add(timer, forMode: .common)
     }
 
     @objc private func update() {
-        item.button?.title = "CPU \(percent(cpuUsed()))  MEM \(percent(memoryUsed()))"
+        item.button?.title = "SSD \(percent(disk))  CPU \(percent(cpuUsed()))  MEM \(percent(memoryUsed()))"
+    }
+
+    @objc private func updateDisk() {
+        disk = diskUsed()
     }
 
     private func percent(_ value: Int?) -> String {
         value.map { "\($0)%" } ?? "–"
+    }
+
+    private func diskUsed() -> Int? {
+        let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
+        guard let values = try? URL(fileURLWithPath: "/").resourceValues(forKeys: keys),
+              let total = values.volumeTotalCapacity, total > 0,
+              let available = values.volumeAvailableCapacityForImportantUsage
+        else { return nil }
+        return Int(((1 - Double(available) / Double(total)) * 100).rounded())
     }
 
     private func cpuUsed() -> Int? {
