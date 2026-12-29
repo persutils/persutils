@@ -4,16 +4,36 @@ import SwiftUI
 
 private struct UsageChart: View {
     let values: [Int]
+    let lower: [Int]
     let samples: Int
 
     var body: some View {
         Chart {
             ForEach(values.indices, id: \.self) { index in
                 let position = samples - values.count + index
-                AreaMark(x: .value("Sample", position), y: .value("Percent", values[index]))
-                    .foregroundStyle(Color.blue.opacity(0.3))
-                LineMark(x: .value("Sample", position), y: .value("Percent", values[index]))
-                    .foregroundStyle(Color.blue)
+                let base = index < lower.count ? lower[index] : 0
+                AreaMark(
+                    x: .value("Sample", position), yStart: .value("Base", base),
+                    yEnd: .value("Percent", values[index]), series: .value("Area", "upper")
+                )
+                .foregroundStyle(Color.blue.opacity(0.3))
+                LineMark(
+                    x: .value("Sample", position), y: .value("Percent", values[index]),
+                    series: .value("Line", "upper")
+                )
+                .foregroundStyle(Color.blue)
+                if index < lower.count {
+                    AreaMark(
+                        x: .value("Sample", position), yStart: .value("Base", 0),
+                        yEnd: .value("Percent", base), series: .value("Area", "lower")
+                    )
+                    .foregroundStyle(Color.red.opacity(0.3))
+                    LineMark(
+                        x: .value("Sample", position), y: .value("Percent", base),
+                        series: .value("Line", "lower")
+                    )
+                    .foregroundStyle(Color.red)
+                }
             }
         }
         .chartXScale(domain: 0...(samples - 1))
@@ -28,7 +48,7 @@ private struct UsageChart: View {
 
 final class GraphView: NSView {
     static let samples = 60
-    private let hosting = NSHostingView(rootView: UsageChart(values: [], samples: GraphView.samples))
+    private let hosting = NSHostingView(rootView: UsageChart(values: [], lower: [], samples: GraphView.samples))
 
     init(_ label: String) {
         super.init(frame: NSRect(x: 0, y: 0, width: 260, height: 60))
@@ -40,8 +60,8 @@ final class GraphView: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    func show(_ values: [Int]) {
-        hosting.rootView = UsageChart(values: values, samples: GraphView.samples)
+    func show(_ values: [Int], lower: [Int] = []) {
+        hosting.rootView = UsageChart(values: values, lower: lower, samples: GraphView.samples)
     }
 
     func menuItem() -> NSMenuItem {
