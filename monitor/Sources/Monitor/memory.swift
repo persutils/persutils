@@ -27,60 +27,33 @@ struct Memory {
     }
 }
 
-final class MemoryMenu: NSObject, NSMenuDelegate {
-    let menu = NSMenu()
+final class MemoryMenu: UsageMenu {
+    private static let names = ["Pressure", "App", "Wired", "Compressed", "Free", "Swap"]
     private let host: host_t
-    private let names = ["Pressure", "App", "Wired", "Compressed", "Free", "Swap"]
-    private lazy var graph = GraphView("Memory used, last 2 minutes")
     private var history: [Int] = []
-    private lazy var rows = names.map { InfoRow($0, indented: true) }
-    private lazy var processRows = (0..<5).map { _ in InfoRow("…", indented: true) }
-    private var timer: Timer?
-    private var loading = false
-    private var ticks = 0
 
     init(host: host_t) {
         self.host = host
-        super.init()
-        menu.addItem(graph.menuItem())
-        rows.forEach { menu.addItem($0.menuItem()) }
-        menu.addItem(.separator())
-        processRows.forEach { menu.addItem($0.menuItem()) }
-        menu.addItem(.separator())
-        menu.addItem(ActivityMonitor.menuItem())
-        menu.delegate = self
+        super.init(
+            graph: "Memory used, last 2 minutes", names: Self.names, processes: { Processes.topMemory($0) },
+            amount: Calculations.memoryText)
     }
 
     func record(_ value: Int?) {
         guard let value else { return }
         history = Calculations.history(history, adding: value, limit: GraphView.samples)
-        if timer != nil { graph.show(history) }
+        if isOpen { showGraph() }
     }
 
     func clearHistory() {
         history = []
     }
 
-    func preload() {
-        refreshProcesses()
-    }
-
-    func menuWillOpen(_ menu: NSMenu) {
-        ticks = 0
+    override func showGraph() {
         graph.show(history)
-        refresh()
-        let timer = Timer(timeInterval: 2, target: self, selector: #selector(refresh), userInfo: nil, repeats: true)
-        timer.tolerance = 0.5
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
     }
 
-    func menuDidClose(_ menu: NSMenu) {
-        timer?.invalidate()
-        timer = nil
-    }
-
-    @objc private func refresh() {
+    override func showValues() {
         let memory = Memory(host: host)
         let swap = swapUsage()
         let values = [
@@ -92,33 +65,7 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
             swap.map { "\(gigabytes($0.used)) of \(gigabytes($0.total))" } ?? "–",
         ]
         for (index, value) in values.enumerated() {
-            rows[index].show(names[index], value)
-        }
-        if ticks % 5 == 0 { refreshProcesses() }
-        ticks += 1
-    }
-
-    private func refreshProcesses() {
-        guard !loading else { return }
-        loading = true
-        let count = processRows.count
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let processes = Processes.topMemory(count)
-            RunLoop.main.perform(inModes: [.common]) {
-                MainActor.assumeIsolated { self?.show(processes) }
-            }
-        }
-    }
-
-    private func show(_ processes: [ProcessUsage]) {
-        loading = false
-        for (index, row) in processRows.enumerated() {
-            guard index < processes.count else {
-                row.show("–", "")
-                continue
-            }
-            let process = processes[index]
-            row.show(process.name, Calculations.memoryText(process.amount), icon: process.icon)
+            rows[index].show(Self.names[index], value)
         }
     }
 
