@@ -27,13 +27,42 @@ struct Memory {
     }
 }
 
+private final class InfoRow: NSView {
+    private let name = NSTextField(labelWithString: "")
+    private let value = NSTextField(labelWithString: "")
+
+    init(_ title: String) {
+        super.init(frame: NSRect(x: 0, y: 0, width: 260, height: 22))
+        name.frame = NSRect(x: 14, y: 3, width: 150, height: 17)
+        value.frame = NSRect(x: 116, y: 3, width: 130, height: 17)
+        value.alignment = .right
+        name.font = .menuFont(ofSize: 0)
+        value.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        addSubview(name)
+        addSubview(value)
+        show(title, "")
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func show(_ title: String, _ text: String) {
+        name.stringValue = title
+        value.stringValue = text
+    }
+
+    func menuItem() -> NSMenuItem {
+        let item = NSMenuItem()
+        item.view = self
+        return item
+    }
+}
+
 final class MemoryMenu: NSObject, NSMenuDelegate {
     let menu = NSMenu()
     private let host: host_t
-    private let rows = ["App", "Wired", "Compressed", "Free", "Swap"].map {
-        (name: $0, item: NSMenuItem(title: $0, action: nil, keyEquivalent: ""))
-    }
-    private let processRows = (0..<5).map { _ in NSMenuItem(title: "…", action: nil, keyEquivalent: "") }
+    private let names = ["App", "Wired", "Compressed", "Free", "Swap"]
+    private lazy var rows = names.map { InfoRow($0) }
+    private lazy var processRows = (0..<5).map { _ in InfoRow("…") }
     private var timer: Timer?
     private var loading = false
     private var ticks = 0
@@ -41,9 +70,13 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
     init(host: host_t) {
         self.host = host
         super.init()
-        rows.forEach { menu.addItem($0.item) }
+        rows.forEach { menu.addItem($0.menuItem()) }
         menu.addItem(.separator())
-        processRows.forEach { menu.addItem($0) }
+        processRows.forEach { menu.addItem($0.menuItem()) }
+        menu.addItem(.separator())
+        let open = NSMenuItem(title: "Open Activity Monitor", action: #selector(openActivityMonitor), keyEquivalent: "")
+        open.target = self
+        menu.addItem(open)
         menu.delegate = self
     }
 
@@ -71,8 +104,8 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
             gigabytes(memory?.free),
             swap.map { "\(gigabytes($0.used)) of \(gigabytes($0.total))" } ?? "–",
         ]
-        for (row, value) in zip(rows, values) {
-            row.item.attributedTitle = aligned(row.name, value)
+        for (index, value) in values.enumerated() {
+            rows[index].show(names[index], value)
         }
         if ticks % 5 == 0 { refreshProcesses() }
         ticks += 1
@@ -92,14 +125,20 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
 
     private func show(_ processes: [ProcessMemory]) {
         loading = false
-        for (index, item) in processRows.enumerated() {
+        for (index, row) in processRows.enumerated() {
             guard index < processes.count else {
-                item.attributedTitle = aligned("–", "")
+                row.show("–", "")
                 continue
             }
             let process = processes[index]
-            item.attributedTitle = aligned(process.name, Calculations.memoryText(process.bytes))
+            row.show(process.name, Calculations.memoryText(process.bytes))
         }
+    }
+
+    @objc private func openActivityMonitor() {
+        let workspace = NSWorkspace.shared
+        guard let url = workspace.urlForApplication(withBundleIdentifier: "com.apple.ActivityMonitor") else { return }
+        workspace.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
     }
 
     private func swapUsage() -> (used: UInt64, total: UInt64)? {
@@ -111,15 +150,5 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
 
     private func gigabytes(_ bytes: UInt64?) -> String {
         bytes.map { String(format: "%.1f GB", Double($0) / 1_073_741_824) } ?? "–"
-    }
-
-    private func aligned(_ name: String, _ value: String) -> NSAttributedString {
-        let style = NSMutableParagraphStyle()
-        style.tabStops = [NSTextTab(textAlignment: .right, location: 220)]
-        return NSAttributedString(string: "\(name)\t\(value)", attributes: [
-            .paragraphStyle: style,
-            .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular),
-            .foregroundColor: NSColor.labelColor,
-        ])
     }
 }
