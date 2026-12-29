@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+
+app_id=6449623
+installation_id=198989515
+key="$HOME/.config/persutils/app.pem"
+
+encode() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+
+now=$(date +%s)
+header=$(printf '{"alg":"RS256","typ":"JWT"}' | encode)
+claims=$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' $((now - 60)) $((now + 540)) "$app_id" | encode)
+signature=$(printf '%s' "$header.$claims" | openssl dgst -sha256 -sign "$key" -binary | encode)
+
+curl --fail --silent --show-error --request POST \
+  --header "Accept: application/vnd.github+json" \
+  --header "Authorization: Bearer $header.$claims.$signature" \
+  "https://api.github.com/app/installations/$installation_id/access_tokens" |
+  plutil -extract token raw -o - -
