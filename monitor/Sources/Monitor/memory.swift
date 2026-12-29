@@ -33,7 +33,8 @@ private final class InfoRow: NSView {
 
     init(_ title: String) {
         super.init(frame: NSRect(x: 0, y: 0, width: 260, height: 22))
-        name.frame = NSRect(x: 14, y: 3, width: 150, height: 17)
+        name.frame = NSRect(x: 14, y: 3, width: 170, height: 17)
+        name.lineBreakMode = .byTruncatingMiddle
         value.frame = NSRect(x: 116, y: 3, width: 130, height: 17)
         value.alignment = .right
         name.font = .menuFont(ofSize: 0)
