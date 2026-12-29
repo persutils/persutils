@@ -25,3 +25,14 @@ import Testing
     #expect(Calculations.rateText(5_900_000) == "5.9M")
     #expect(Calculations.rateText(nil) == "–")
 }
+
+@Test func processList() {
+    let output = "PhysMem: 16G used\n\nMEM    COMMAND\n2945M+ Safari Web Conte\n2G     ArqAgent\n512K   mdworker\n"
+    #expect(Processes.parseMemory(output) == [
+        ProcessMemory(name: "Safari Web Conte", bytes: 2945 << 20),
+        ProcessMemory(name: "ArqAgent", bytes: 2 << 30),
+        ProcessMemory(name: "mdworker", bytes: 512 << 10),
+    ])
+    #expect(Calculations.memoryText(409 << 20) == "409 MB")
+    #expect(Calculations.memoryText(2 << 30) == "2.0 GB")
+}
