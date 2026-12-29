@@ -19,6 +19,16 @@ Small macOS utilities. One folder per app.
 - Keep every file under 300 lines and agent instruction files under 200.
 - Write code that needs no comments. Comment only what cannot be made obvious.
 - Check platform behaviour against current official documentation.
+- Follow Apple's developer documentation and Human Interface Guidelines.
+- After changing sampling or drawing in Monitor, restart it and run
+  `sh monitor/measure.sh` with the menu closed.
+
+## Visibility
+- Run nothing the user cannot see. Pause when the menu bar item is not shown
+  or the display sleeps.
+- Approved exception: the Jellyfin sleep app runs in the background, no icon.
+- Approved exception: Monitor may keep sampling behind the menu bar overflow
+  button, which cannot be detected.
 
 ## Privacy
 - No personal information in code, commits, branches or pull requests.
