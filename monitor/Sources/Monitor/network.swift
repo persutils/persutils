@@ -129,12 +129,6 @@ private final class TrafficRow: NSView {
             label.stringValue = text
         }
     }
-
-    func menuItem() -> NSMenuItem {
-        let item = NSMenuItem()
-        item.view = self
-        return item
-    }
 }
 
 final class NetworkMenu: NSObject, NSMenuDelegate {
