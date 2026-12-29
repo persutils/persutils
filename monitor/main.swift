@@ -1,9 +1,16 @@
 import AppKit
 
+private struct Counters {
+    let received: UInt32
+    let sent: UInt32
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let host = mach_host_self()
     private var previousTicks: [natural_t]?
+    private var previousCounters: [String: Counters] = [:]
+    private var previousTime: TimeInterval?
     private var disk: Int?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -28,7 +35,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func update() {
-        item.button?.title = "SSD \(percent(disk))  CPU \(percent(cpuUsed()))  MEM \(percent(memoryUsed()))"
+        let speed = networkSpeed()
+        let network = "↑\(rate(speed?.up)) ↓\(rate(speed?.down))"
+        item.button?.title = "\(network)  SSD \(percent(disk))  CPU \(percent(cpuUsed()))  MEM \(percent(memoryUsed()))"
     }
 
     @objc private func updateDisk() {
@@ -37,6 +46,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func percent(_ value: Int?) -> String {
         value.map { "\($0)%" } ?? "–"
+    }
+
+    private func rate(_ bytes: Double?) -> String {
+        guard let bytes else { return "–" }
+        return bytes < 1e6 ? "\(Int((bytes / 1e3).rounded()))K" : String(format: "%.1fM", bytes / 1e6)
+    }
+
+    private func interfaceCounters() -> [String: Counters]? {
+        let ethernet: UInt8 = 6
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0 else { return nil }
+        defer { freeifaddrs(list) }
+
+        var counters: [String: Counters] = [:]
+        var cursor = list
+        while let entry = cursor?.pointee {
+            cursor = entry.ifa_next
+            guard entry.ifa_addr?.pointee.sa_family == UInt8(AF_LINK),
+                  let data = entry.ifa_data?.assumingMemoryBound(to: if_data.self).pointee,
+                  data.ifi_type == ethernet
+            else { continue }
+            counters[String(cString: entry.ifa_name)] = Counters(received: data.ifi_ibytes, sent: data.ifi_obytes)
+        }
+        return counters
+    }
+
+    private func networkSpeed() -> (up: Double, down: Double)? {
+        guard let counters = interfaceCounters() else { return nil }
+        let time = ProcessInfo.processInfo.systemUptime
+        defer {
+            previousCounters = counters
+            previousTime = time
+        }
+        guard let previousTime, time > previousTime else { return nil }
+
+        func increase(_ new: UInt32, _ old: UInt32) -> Double {
+            let difference = new &- old
+            return difference < 1 << 31 ? Double(difference) : 0
+        }
+
+        var up = 0.0
+        var down = 0.0
+        for (name, new) in counters {
+            guard let old = previousCounters[name] else { continue }
+            up += increase(new.sent, old.sent)
+            down += increase(new.received, old.received)
+        }
+        return (up / (time - previousTime), down / (time - previousTime))
     }
 
     private func diskUsed() -> Int? {
