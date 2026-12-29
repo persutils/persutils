@@ -24,5 +24,5 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
-swiftc -O -target arm64-apple-macos27.0 main.swift -o "$app/Contents/MacOS/Monitor"
+swiftc -O -target arm64-apple-macos27.0 *.swift -o "$app/Contents/MacOS/Monitor"
 codesign --force --sign - "$app"

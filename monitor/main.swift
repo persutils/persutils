@@ -8,6 +8,7 @@ private struct Counters {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let host = mach_host_self()
+    private lazy var memoryMenu = MemoryMenu(host: host)
     private var previousTicks: [natural_t]?
     private var previousCounters: [String: Counters] = [:]
     private var previousTime: TimeInterval?
@@ -19,6 +20,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
 
         let menu = NSMenu()
+        menu.addItem(withTitle: "Memory", action: nil, keyEquivalent: "").submenu = memoryMenu.menu
+        menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Monitor", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
 
@@ -37,7 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func update() {
         let speed = networkSpeed()
         let network = "↑\(rate(speed?.up)) ↓\(rate(speed?.down))"
-        item.button?.title = "\(network)  SSD \(percent(disk))  CPU \(percent(cpuUsed()))  MEM \(percent(memoryUsed()))"
+        let memory = Memory(host: host)?.percentUsed
+        item.button?.title = "\(network)  SSD \(percent(disk))  CPU \(percent(cpuUsed()))  MEM \(percent(memory))"
     }
 
     @objc private func updateDisk() {
@@ -123,22 +127,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let total = deltas.reduce(0, +)
         guard total > 0 else { return nil }
         return Int(((total - deltas[Int(CPU_STATE_IDLE)]) / total * 100).rounded())
-    }
-
-    private func memoryUsed() -> Int? {
-        var statistics = vm_statistics64()
-        var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / MemoryLayout<integer_t>.size)
-        let result = withUnsafeMutablePointer(to: &statistics) { pointer in
-            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                host_statistics64(host, HOST_VM_INFO64, $0, &count)
-            }
-        }
-        guard result == KERN_SUCCESS else { return nil }
-
-        let app = UInt64(statistics.internal_page_count) - UInt64(statistics.purgeable_count)
-        let pages = app + UInt64(statistics.wire_count) + UInt64(statistics.compressor_page_count)
-        let used = Double(pages) * Double(sysconf(_SC_PAGESIZE))
-        return Int((used / Double(ProcessInfo.processInfo.physicalMemory) * 100).rounded())
     }
 }
 
