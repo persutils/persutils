@@ -36,6 +36,7 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
     private let processRows = (0..<5).map { _ in NSMenuItem(title: "…", action: nil, keyEquivalent: "") }
     private var timer: Timer?
     private var loading = false
+    private var ticks = 0
 
     init(host: host_t) {
         self.host = host
@@ -47,6 +48,7 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
     }
 
     func menuWillOpen(_ menu: NSMenu) {
+        ticks = 0
         refresh()
         let timer = Timer(timeInterval: 2, target: self, selector: #selector(refresh), userInfo: nil, repeats: true)
         timer.tolerance = 0.5
@@ -72,7 +74,8 @@ final class MemoryMenu: NSObject, NSMenuDelegate {
         for (row, value) in zip(rows, values) {
             row.item.attributedTitle = aligned(row.name, value)
         }
-        refreshProcesses()
+        if ticks % 5 == 0 { refreshProcesses() }
+        ticks += 1
     }
 
     private func refreshProcesses() {
