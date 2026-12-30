@@ -11,6 +11,10 @@ import ServiceManagement
     private var isCheckWanted = true
     private var isSwitchedOut = false
     private var isChecking = false
+    private var isAsleep = false
+    private var watch: FolderWatch?
+    private var isFiling = false
+    private var isFilingWanted = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         item.behavior = [.removalAllowed, .terminationOnRemoval]
@@ -19,9 +23,11 @@ import ServiceManagement
         menu.delegate = self
         showMenu()
         NotificationCenter.default.addObserver(
-            self, selector: #selector(checkIfWanted),
+            self, selector: #selector(screenChanged),
             name: NSWindow.didChangeScreenNotification, object: item.button?.window)
         let system = NSWorkspace.shared.notificationCenter
+        system.addObserver(
+            self, selector: #selector(displaySlept), name: NSWorkspace.screensDidSleepNotification, object: nil)
         system.addObserver(
             self, selector: #selector(displayWoke), name: NSWorkspace.screensDidWakeNotification, object: nil)
         system.addObserver(
@@ -35,22 +41,38 @@ import ServiceManagement
         showMenu()
     }
 
+    @objc private func displaySlept() {
+        isAsleep = true
+        fileEpisodes()
+    }
+
     @objc private func displayWoke() {
-        isCheckWanted = true
-        checkIfWanted()
+        isAsleep = false
+        resume()
     }
 
     @objc private func userLeft() {
         isSwitchedOut = true
+        fileEpisodes()
     }
 
     @objc private func userReturned() {
         isSwitchedOut = false
-        isCheckWanted = true
-        checkIfWanted()
+        resume()
     }
 
-    @objc private func checkIfWanted() {
+    private func resume() {
+        isCheckWanted = true
+        checkIfWanted()
+        fileEpisodes()
+    }
+
+    @objc private func screenChanged() {
+        checkIfWanted()
+        fileEpisodes()
+    }
+
+    private func checkIfWanted() {
         guard isCheckWanted, !isSwitchedOut, item.button?.window?.screen != nil else { return }
         isCheckWanted = false
         if Feed.isDue(after: lastCheck) { check() }
@@ -74,6 +96,7 @@ import ServiceManagement
             }
             isChecking = false
             showMenu()
+            fileEpisodes()
         }
     }
 
@@ -88,6 +111,54 @@ import ServiceManagement
         history.markOpened(episode)
         history.save()
         showMenu()
+        fileEpisodes()
+    }
+
+    private func fileEpisodes() {
+        let isPaused = isAsleep || isSwitchedOut || item.button?.window?.screen == nil
+        let waiting = isPaused ? [] : (episodes ?? []).filter(history.isWaiting)
+        guard !waiting.isEmpty, let shows = Folders.shows else {
+            watch?.stop()
+            watch = nil
+            return
+        }
+        if watch?.folder != shows {
+            watch?.stop()
+            watch = FolderWatch(shows) { [weak self] in self?.fileEpisodes() }
+        }
+        guard !isFiling else { return isFilingWanted = true }
+        isFiling = true
+        Task {
+            let result = await Library(shows: shows).file(waiting)
+            history.record(result.outcomes)
+            history.save()
+            showMenu()
+            if result.needsRetry { try? await Task.sleep(for: .seconds(10)) }
+            isFiling = false
+            let isDone = !(episodes ?? []).contains(where: history.isWaiting)
+            if isFilingWanted || result.needsRetry || isDone {
+                isFilingWanted = false
+                fileEpisodes()
+            }
+        }
+    }
+
+    @objc private func chooseShows() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.directoryURL = Folders.shows
+        panel.message = "Choose the TV folder that holds your show folders."
+        panel.prompt = "Choose"
+        NSApp.activate()
+        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        do {
+            try Folders.choose(folder)
+        } catch {
+            return showAlert("The TV Folder Wasn’t Saved", error.localizedDescription)
+        }
+        showMenu()
+        fileEpisodes()
     }
 
     @objc private func toggleLogin() {
@@ -129,6 +200,9 @@ import ServiceManagement
         checkNow.target = self
         checkNow.subtitle = status
         menu.addItem(.separator())
+        let choose = menu.addItem(withTitle: "Choose TV Folder…", action: #selector(chooseShows), keyEquivalent: "")
+        choose.target = self
+        choose.subtitle = Folders.status
         let login = menu.addItem(withTitle: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -143,9 +217,14 @@ import ServiceManagement
             let row = menu.addItem(withTitle: episode.title, action: #selector(openEpisode), keyEquivalent: "")
             row.target = self
             row.representedObject = episode
-            row.subtitle = episode.details + (history.isOpened(episode) ? " · Opened" : "")
+            row.subtitle = episode.details + state(of: episode)
         }
         menu.addItem(.separator())
+    }
+
+    private func state(of episode: Episode) -> String {
+        guard history.isOpened(episode) else { return "" }
+        return " · " + (history.filing(for: episode)?.rawValue ?? "Opened")
     }
 }
 
