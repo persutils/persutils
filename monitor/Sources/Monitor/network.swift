@@ -164,10 +164,7 @@ private final class TrafficRow: NSView {
         processRows.forEach { $0.show("…", "", "") }
         graph.show(up: sent, down: received)
         refresh()
-        let timer = Timer(timeInterval: 10, target: self, selector: #selector(refresh), userInfo: nil, repeats: true)
-        timer.tolerance = 1
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
+        timer = Timer.repeating(every: 10, tolerance: 1, target: self, #selector(refresh))
     }
 
     func menuDidClose(_ menu: NSMenu) {

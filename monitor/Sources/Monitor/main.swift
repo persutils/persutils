@@ -110,17 +110,10 @@ import ServiceManagement
             updateDisk()
             update()
             timers = [
-                schedule(every: 2, tolerance: 0.5, #selector(update)),
-                schedule(every: 30, tolerance: 3, #selector(updateDisk)),
+                Timer.repeating(every: 2, tolerance: 0.5, target: self, #selector(update)),
+                Timer.repeating(every: 30, tolerance: 3, target: self, #selector(updateDisk)),
             ]
         }
-    }
-
-    private func schedule(every interval: TimeInterval, tolerance: TimeInterval, _ action: Selector) -> Timer {
-        let timer = Timer(timeInterval: interval, target: self, selector: action, userInfo: nil, repeats: true)
-        timer.tolerance = tolerance
-        RunLoop.main.add(timer, forMode: .common)
-        return timer
     }
 
     @objc private func update() {

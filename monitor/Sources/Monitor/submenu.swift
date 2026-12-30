@@ -47,10 +47,7 @@ import AppKit
         ticks = 0
         showGraph()
         refresh()
-        let timer = Timer(timeInterval: 2, target: self, selector: #selector(refresh), userInfo: nil, repeats: true)
-        timer.tolerance = 0.5
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
+        timer = Timer.repeating(every: 2, tolerance: 0.5, target: self, #selector(refresh))
     }
 
     func menuDidClose(_ menu: NSMenu) {
