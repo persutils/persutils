@@ -16,6 +16,8 @@ jobs:
       BASE: ${{ github.event.pull_request.base.sha }}
       BODY: ${{ github.event.pull_request.body }}
       HEAD: ${{ github.event.pull_request.head.sha }}
+      KEYS: >-
+        -----BEGIN [A-Z ]*PRIVATE KEY|gh[opsur]_[A-Za-z0-9]{30}|github_pat_[A-Za-z0-9_]{20}|(^|[^A-Za-z0-9])(sk-[A-Za-z0-9_-]{20}|AKIA[A-Z0-9]{16}|AIza[A-Za-z0-9_-]{30}|xox[abprs]-[A-Za-z0-9-]{10}|eyJ[A-Za-z0-9_-]{10,}\.eyJ|[0-9a-f]{32}([^A-Za-z0-9]|$))|(key|token|secret|password)["']? *[:=] *["'][A-Za-z0-9_+/=-]{16}
     steps:
       - name: Fetch
         run: |
@@ -31,8 +33,25 @@ jobs:
         run: |
           failed=0
           report() { echo "$1:"; echo "$2"; failed=1; }
-          if out=$(git grep -n -E 'URLSession|URLRequest|NWConnection|NWListener|CFSocket|socket\(|import Network|https?://' "$HEAD" -- 'monitor/*.swift'); then
+          network='URLSession|URLRequest|NSURLConnection|NWConnection|NWListener|NWBrowser|NetworkConnection|CFSocket|CFStream|[Ss]ocket\(|getaddrinfo'
+          network="$network|import (Network|WebKit)|AsyncImage|/curl|https?://"
+          network="$network|System\.Net|HttpClient|WebSocket|TcpClient|UdpClient|WebRequest"
+          if out=$(git grep -n -E "$network" "$HEAD" -- '*.swift' '*.cs'); then
             report "Network code" "$out"
+          fi
+          if out=$(git grep -n -E '\.package *\(|\.binaryTarget' "$HEAD" -- '*Package*.swift'); then
+            report "Third-party package" "$out"
+          fi
+          if out=$(git grep -n -o -i -E '<(PackageReference|PackageDownload|Reference)[^>]*' "$HEAD" -- '*.csproj' '*.props' '*.targets' |
+            grep -v -E ':(.*/)?jellyfin-caffeinate/Caffeinate\.csproj:[0-9]+:<PackageReference Include="Jellyfin\.Controller" Version="[0-9.]+" ExcludeAssets="runtime" /$'); then
+            report "Third-party package" "$out"
+          fi
+          if out=$(git ls-tree -r --name-only "$HEAD" |
+            grep -E '(^|/)(Package\.resolved|\.gitmodules|package\.json|requirements\.txt|pyproject\.toml|Podfile|Cartfile|Gemfile|Cargo\.toml|go\.mod|packages\.config)$'); then
+            report "Third-party package file" "$out"
+          fi
+          if out=$(git grep -n -i -E -e "$KEYS" "$HEAD"); then
+            report "Key or token" "$(echo "$out" | cut -d: -f2,3)"
           fi
           if out=$(git grep -n -E '(^|[^:])//|/\*' "$HEAD" -- '*.swift' | grep -v 'swift-tools-version'); then
             report "Code comment" "$out"
