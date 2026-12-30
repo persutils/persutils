@@ -7,7 +7,8 @@ swift build -c release --scratch-path "$scratch"
 binary="$(swift build -c release --scratch-path "$scratch" --show-bin-path)/Aired"
 app="/Applications/Aired.app"
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp tmdb.svg "$app/Contents/Resources/"
 cp "$binary" "$app/Contents/MacOS/Aired"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

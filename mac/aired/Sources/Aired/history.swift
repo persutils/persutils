@@ -5,6 +5,7 @@ struct History: Codable, Equatable {
     private var firstChecked: Date?
     private var opened: Set<String> = []
     private var filings: [String: Filing]?
+    private var showIDs: [String: Int]?
 
     static func saved(in settings: UserDefaults = .standard) -> History {
         settings.data(forKey: "history").flatMap { try? JSONDecoder().decode(History.self, from: $0) } ?? History()
@@ -48,7 +49,19 @@ struct History: Codable, Equatable {
         filings = filings?.filter { opened.contains($0.key) }
     }
 
+    func showID(for keys: Set<String>) -> Int? {
+        keys.lazy.compactMap { showIDs?[Self.code($0)] }.first
+    }
+
+    mutating func link(_ keys: Set<String>, to show: Show) {
+        showIDs = (showIDs ?? [:]).merging(keys.map { (Self.code($0), show.id) }) { $1 }
+    }
+
     private static func code(_ episode: Episode) -> String {
-        SHA256.hash(data: Data(episode.title.lowercased().utf8)).map { String(format: "%02x", $0) }.joined()
+        code(episode.title.lowercased())
+    }
+
+    private static func code(_ text: String) -> String {
+        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 }

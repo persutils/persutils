@@ -16,6 +16,7 @@ import ServiceManagement
     private var isFiling = false
     private var isFilingWanted = false
     private var isTidying = false
+    private let newShows = NewShows()
     private var tidyStatus = ""
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -122,6 +123,7 @@ import ServiceManagement
         guard !waiting.isEmpty, let shows = Folders.shows else {
             watch?.stop()
             watch = nil
+            newShows.update([])
             return
         }
         if watch?.folder != shows {
@@ -131,9 +133,19 @@ import ServiceManagement
         guard !isFiling else { return isFilingWanted = true }
         isFiling = true
         Task {
-            let result = await Library(shows: shows).file(waiting)
+            let library = Library(shows: shows, history: history)
+            let result = await library.file(waiting)
             history.record(result.outcomes)
             history.save()
+            newShows.update(waiting.filter { history.filing(for: $0) == .noShowFolder })
+            for (episode, show) in await newShows.findMatches() {
+                do {
+                    try addFolder(for: show, holding: episode, in: library)
+                    isFilingWanted = true
+                } catch {
+                    newShows.report("The show folder wasn’t created")
+                }
+            }
             showMenu()
             if result.needsRetry { try? await Task.sleep(for: .seconds(10)) }
             isFiling = false
@@ -143,6 +155,26 @@ import ServiceManagement
                 fileEpisodes()
             }
         }
+    }
+
+    private func addFolder(for show: Show, holding episode: Episode, in library: Library) throws {
+        try library.addFolder(for: show)
+        history.link(episode.showKeys, to: show)
+        history.save()
+    }
+
+    @objc private func chooseNewShow() {
+        guard let shows = Folders.shows, let (episode, show) = newShows.choose() else { return }
+        do {
+            try addFolder(for: show, holding: episode, in: Library(shows: shows))
+        } catch {
+            showAlert("The Show Folder Wasn’t Created", error.localizedDescription)
+        }
+        fileEpisodes()
+    }
+
+    @objc private func showAbout() {
+        About.show()
     }
 
     @objc private func chooseShows() {
@@ -169,7 +201,7 @@ import ServiceManagement
         Task {
             defer { isTidying = false }
             do {
-                let tidy = try await Tidy.plan(for: shows)
+                let tidy = try await Tidy.plan(for: shows, history: history)
                 guard await tidy.isConfirmed() else { return }
                 let moved = await tidy.apply()
                 tidyStatus = "Tidied \(moved) of \(Tidy.count(tidy.episodes.count))"
@@ -225,10 +257,17 @@ import ServiceManagement
         let tidy = menu.addItem(withTitle: "Tidy TV Folder…", action: tidyAction, keyEquivalent: "")
         tidy.target = self
         tidy.subtitle = tidyStatus
+        if newShows.isWaiting {
+            let action = newShows.canChoose ? #selector(chooseNewShow) : nil
+            let chooseShow = menu.addItem(withTitle: "Choose Show…", action: action, keyEquivalent: "")
+            chooseShow.target = self
+            chooseShow.subtitle = newShows.status
+        }
         let login = menu.addItem(withTitle: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(.separator())
+        menu.addItem(withTitle: "About Aired", action: #selector(showAbout), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit Aired", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 

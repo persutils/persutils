@@ -1,5 +1,4 @@
 import Foundation
-import Security
 
 enum FeedError: Error {
     case noLink, linkRefused, notSecure, status(Int), noAnswer, unknownFormat
@@ -38,21 +37,9 @@ enum Feed {
     }
 
     private static func savedLink() throws(FeedError) -> URL {
-        let query: [CFString: Any] = [
-            kSecClass: kSecClassGenericPassword,
-            kSecAttrService: "com.github.persutils.aired",
-            kSecAttrAccount: "feed",
-            kSecReturnData: true,
-        ]
-        var result: CFTypeRef?
-        switch SecItemCopyMatching(query as CFDictionary, &result) {
-        case errSecSuccess: break
-        case errSecItemNotFound: throw .noLink
-        default: throw .linkRefused
-        }
-        guard let data = result as? Data, let link = URL(string: String(decoding: data, as: UTF8.self)) else {
-            throw .noLink
-        }
+        let text: String?
+        do { text = try Keychain.text(for: "feed") } catch { throw .linkRefused }
+        guard let link = text.flatMap({ URL(string: $0) }) else { throw .noLink }
         return link
     }
 }

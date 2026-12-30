@@ -104,3 +104,22 @@ private let show = "Night Ferry (2025) [tmdbid-1]"
     #expect(Release.key("1923") == "1923")
     #expect(Release.key("Low Tide AU") != Release.key("Low Tide"))
 }
+
+@Test func filesANewShowUnderItsChosenName() async throws {
+    let sample = try Sample(shows: [show])
+    defer { sample.remove() }
+    let episode = try episode("Harbour Boat 1x01")
+    let chosen = Show(id: 9, name: "The Harbour Boat", originalName: "The Harbour Boat", year: "2026")
+    try sample.add("TV/Harbour.Boat.S01E01.mkv")
+    try sample.add("TV/Harbour.Boat.S01E02.mkv")
+    var history = History()
+    history.link(episode.showKeys, to: chosen)
+    let library = Library(shows: sample.shows, history: history)
+    #expect(await library.file([episode]).outcomes[episode] == .noShowFolder)
+    try library.addFolder(for: chosen)
+    try library.addFolder(for: chosen)
+    #expect(await library.file([episode]).outcomes[episode] == .filed)
+    #expect(sample.text("TV/The Harbour Boat (2026) [tmdbid-9]/Season 01/The Harbour Boat S01E01.mkv") == "video")
+    #expect(try await Tidy.plan(for: sample.shows).episodes.isEmpty)
+    #expect(try await Tidy.plan(for: sample.shows, history: history).episodes.count == 1)
+}
