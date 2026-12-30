@@ -7,9 +7,7 @@ import AppKit
     private let total = InfoRow("Total", indented: true)
 
     init() {
-        menu.addItem(available.menuItem())
-        menu.addItem(used.menuItem())
-        menu.addItem(total.menuItem())
+        menu.addItem(SectionView([[available, used, total]]).menuItem())
         menu.addItem(.separator())
         menu.addItem(ActivityMonitor.menuItem())
     }

@@ -22,10 +22,7 @@ import AppKit
         topProcesses = processes
         amountText = amount
         super.init()
-        menu.addItem(graph.menuItem())
-        rows.forEach { menu.addItem($0.menuItem()) }
-        menu.addItem(.separator())
-        processRows.forEach { menu.addItem($0.menuItem()) }
+        menu.addItem(SectionView([[graph], rows, [SeparatorRow()], processRows]).menuItem())
         menu.addItem(.separator())
         menu.addItem(ActivityMonitor.menuItem())
         menu.delegate = self
