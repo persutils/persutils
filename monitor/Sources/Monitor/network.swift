@@ -35,10 +35,6 @@ enum Traffic {
             return ProcessTraffic(name: String(fields[0][..<dot]), down: down, up: up, pid: pid)
         }
     }
-
-    static func text(_ bytes: UInt64) -> String {
-        Calculations.rateText(Double(bytes))
-    }
 }
 
 struct NetworkSampler {
@@ -194,7 +190,8 @@ private final class TrafficRow: NSView {
             }
             let process = processes[index]
             row.show(
-                process.name, Traffic.text(process.down), Traffic.text(process.up), icon: process.icon)
+                process.name, Calculations.rateText(Double(process.down)),
+                Calculations.rateText(Double(process.up)), icon: process.icon)
         }
     }
 }
