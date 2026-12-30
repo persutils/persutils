@@ -34,13 +34,14 @@ jobs:
           failed=0
           report() { echo "$1:"; echo "$2"; failed=1; }
           feed=mac/aired/Sources/Aired/feed.swift
+          tmdb=mac/aired/Sources/Aired/tmdb.swift
           network='URLRequest|NSURLConnection|NWConnection|NWListener|NWBrowser|NetworkConnection|CFSocket|CFStream|[Ss]ocket\(|getaddrinfo'
           network="$network|import (Network|WebKit)|AsyncImage|/curl|https?://"
           network="$network|System\.Net|HttpClient|WebSocket|TcpClient|UdpClient|WebRequest"
-          if out=$(git grep -n -E "URLSession|$network" "$HEAD" -- '*.swift' '*.cs' ":(exclude)$feed"); then
+          if out=$(git grep -n -E "URLSession|$network" "$HEAD" -- '*.swift' '*.cs' ":(exclude)$feed" ":(exclude)$tmdb"); then
             report "Network code" "$out"
           fi
-          if out=$(git grep -n -E "$network|webSocketTask|streamTask" "$HEAD" -- "$feed"); then
+          if out=$(git grep -n -E "$network|webSocketTask|streamTask" "$HEAD" -- "$feed" "$tmdb"); then
             report "Network code other than reading a link" "$out"
           fi
           if out=$(git grep -n -E '\.package *\(|\.binaryTarget' "$HEAD" -- '*Package*.swift'); then
