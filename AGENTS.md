@@ -20,6 +20,9 @@ Small macOS utilities. One folder per app.
 - Write code that needs no comments. Comment only what cannot be made obvious.
 - Check platform behaviour against current official documentation.
 - Follow Apple's developer documentation and Human Interface Guidelines.
+- Approved exception: Monitor reads the undocumented memory pressure level
+  `kern.memorystatus_vm_pressure_level`.
+- Build, test and install Monitor with `sh monitor/build.sh`.
 - After changing sampling or drawing in Monitor, restart it and run
   `sh monitor/measure.sh` with the menu closed.
 
@@ -29,6 +32,8 @@ Small macOS utilities. One folder per app.
 - Approved exception: the Jellyfin sleep app runs in the background, no icon.
 - Approved exception: Monitor may keep sampling behind the menu bar overflow
   button, which cannot be detected.
+- Approved exception: Monitor may keep sampling while the menu bar is hidden
+  in full screen, or while the screen is locked but still on.
 
 ## Privacy
 - No personal information in code, commits, branches or pull requests.
