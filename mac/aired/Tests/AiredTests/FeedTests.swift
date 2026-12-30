@@ -62,3 +62,9 @@ private func item(
     #expect(!Feed.isDue(after: check, at: check.addingTimeInterval(29 * 60)))
     #expect(Feed.isDue(after: check, at: check.addingTimeInterval(30 * 60)))
 }
+
+@Test func opensTheFeedWebsiteWithoutThePrivatePart() throws {
+    let link = try #require(URL(string: "https" + "://feed.example:8443/user/12345.rss?key=abc#top"))
+    #expect(Feed.website(of: link)?.absoluteString == "https" + "://feed.example")
+    #expect(Feed.website(of: try #require(URL(string: "feed.example/user/12345.rss"))) == nil)
+}

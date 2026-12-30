@@ -17,6 +17,7 @@ import ServiceManagement
     private var isFilingWanted = false
     private var isTidying = false
     private let newShows = NewShows()
+    private let website = Website()
     private var tidyStatus = ""
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -249,6 +250,7 @@ import ServiceManagement
         let checkNow = menu.addItem(withTitle: "Check Now", action: #selector(check), keyEquivalent: "")
         checkNow.target = self
         checkNow.subtitle = status
+        menu.addItem(withTitle: "Open Feed Website", action: #selector(Website.open), keyEquivalent: "").target = website
         menu.addItem(.separator())
         let choose = menu.addItem(withTitle: "Choose TV Folder…", action: #selector(chooseShows), keyEquivalent: "")
         choose.target = self

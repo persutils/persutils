@@ -36,7 +36,15 @@ enum Feed {
         return episodes
     }
 
-    private static func savedLink() throws(FeedError) -> URL {
+    static func website(of link: URL) -> URL? {
+        guard link.scheme == "https", let host = link.host() else { return nil }
+        var site = URLComponents()
+        site.scheme = "https"
+        site.host = host
+        return site.url
+    }
+
+    static func savedLink() throws(FeedError) -> URL {
         let text: String?
         do { text = try Keychain.text(for: "feed") } catch { throw .linkRefused }
         guard let link = text.flatMap({ URL(string: $0) }) else { throw .noLink }
