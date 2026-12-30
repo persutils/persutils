@@ -1,0 +1,41 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "es2024",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": [
+      "es2024",
+      "esnext.collection",
+      "dom",
+      "dom.iterable",
+      "dom.asynciterable"
+    ],
+    "types": [],
+    "skipLibCheck": true
+  },
+  "files": [
+    "src/search.js",
+    "src/debug.js",
+    "src/app/core.js",
+    "src/app/access.js",
+    "src/app/folders.js",
+    "src/app/check.js",
+    "src/app/reading.js",
+    "src/app/headings.js",
+    "src/app/repeats.js",
+    "src/app/filters.js",
+    "src/app/results.js",
+    "src/app/resultlist.js",
+    "src/app/selection.js",
+    "src/app/recents.js",
+    "src/app/scope.js",
+    "src/app/sources.js",
+    "src/app/progress.js",
+    "src/app/indexfile.js",
+    "src/app/settings.js",
+    "src/app/start.js"
+  ]
+}
