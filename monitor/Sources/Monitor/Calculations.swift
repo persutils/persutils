@@ -9,17 +9,12 @@ enum Calculations {
         percent(Double(total) - Double(available), of: Double(total))
     }
 
-    static func cpuUsedPercent(ticks: [UInt32], previous: [UInt32], idle: Int) -> Int? {
+    static func cpuShares(ticks: [UInt32], previous: [UInt32]) -> [Int]? {
         let deltas = zip(ticks, previous).map { Double($0 &- $1) }
         let total = deltas.reduce(0, +)
-        return percent(total - deltas[idle], of: total)
-    }
-
-    static func cpuShares(ticks: [UInt32], previous: [UInt32]) -> [Int?] {
-        let deltas = zip(ticks, previous).map { Double($0 &- $1) }
-        let total = deltas.reduce(0, +)
+        guard total > 0 else { return nil }
         let user = deltas[Int(CPU_STATE_USER)] + deltas[Int(CPU_STATE_NICE)]
-        return [user, deltas[Int(CPU_STATE_SYSTEM)], deltas[Int(CPU_STATE_IDLE)]].map { percent($0, of: total) }
+        return [user, deltas[Int(CPU_STATE_SYSTEM)], deltas[Int(CPU_STATE_IDLE)]].compactMap { percent($0, of: total) }
     }
 
     static func counterIncrease(_ new: UInt32, _ old: UInt32) -> Double {

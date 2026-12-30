@@ -8,9 +8,9 @@ import Testing
 }
 
 @Test func processorUse() {
-    #expect(Calculations.cpuUsedPercent(ticks: [130, 60, 850, 60], previous: [100, 50, 800, 50], idle: 2) == 50)
-    #expect(Calculations.cpuUsedPercent(ticks: [9, 0, 10, 0], previous: [.max, 0, 0, 0], idle: 2) == 50)
-    #expect(Calculations.cpuUsedPercent(ticks: [1, 1, 1, 1], previous: [1, 1, 1, 1], idle: 2) == nil)
+    #expect(Calculations.cpuShares(ticks: [130, 60, 850, 60], previous: [100, 50, 800, 50]) == [40, 10, 50])
+    #expect(Calculations.cpuShares(ticks: [9, 0, 10, 0], previous: [.max, 0, 0, 0]) == [50, 0, 50])
+    #expect(Calculations.cpuShares(ticks: [1, 1, 1, 1], previous: [1, 1, 1, 1]) == nil)
 }
 
 @Test func networkCounters() {

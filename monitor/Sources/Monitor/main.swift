@@ -126,18 +126,15 @@ import ServiceManagement
     @objc private func update() {
         let speed = sampler.speed()
         networkMenu.show(down: speed?.down, up: speed?.up)
-        let before = previousTicks
-        let cpu = cpuUsed()
-        if let before, let previousTicks {
-            cpuMenu.record(Calculations.cpuShares(ticks: previousTicks, previous: before))
-        }
+        let shares = cpuShares()
+        cpuMenu.record(shares)
         let memory = Memory(host: host)?.percentUsed
         memoryMenu.record(memory)
         item.button?.image = StatusImage.make(
             up: Calculations.rateText(speed?.up),
             down: Calculations.rateText(speed?.down),
             ssd: Calculations.percentText(disk),
-            cpu: Calculations.percentText(cpu),
+            cpu: Calculations.percentText(shares.map { 100 - $0[2] }),
             memory: Calculations.percentText(memory)
         )
     }
@@ -151,11 +148,10 @@ import ServiceManagement
         disk = total.flatMap { total in available.flatMap { Calculations.diskUsedPercent(total: total, available: $0) } }
     }
 
-    private func cpuUsed() -> Int? {
+    private func cpuShares() -> [Int]? {
         guard let ticks = CPU.ticks(host: host) else { return nil }
         defer { previousTicks = ticks }
-        guard let previousTicks else { return nil }
-        return Calculations.cpuUsedPercent(ticks: ticks, previous: previousTicks, idle: Int(CPU_STATE_IDLE))
+        return previousTicks.flatMap { Calculations.cpuShares(ticks: ticks, previous: $0) }
     }
 }
 
