@@ -55,3 +55,10 @@ private func item(
     #expect(FeedReader.episodes(in: Data("<rss><channel>".utf8)) == nil)
     #expect(FeedReader.episodes(in: Data()) == nil)
 }
+
+@Test func limitsAutomaticChecks() {
+    let check = Date(timeIntervalSince1970: 1_796_119_200)
+    #expect(Feed.isDue(after: nil, at: check))
+    #expect(!Feed.isDue(after: check, at: check.addingTimeInterval(29 * 60)))
+    #expect(Feed.isDue(after: check, at: check.addingTimeInterval(30 * 60)))
+}

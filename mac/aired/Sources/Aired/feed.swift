@@ -17,10 +17,16 @@ enum FeedError: Error {
 }
 
 enum Feed {
+    static func isDue(after lastCheck: Date?, at date: Date = .now) -> Bool {
+        guard let lastCheck else { return true }
+        return date.timeIntervalSince(lastCheck) >= 30 * 60
+    }
+
     @concurrent static func episodes() async throws(FeedError) -> [Episode] {
         let link = try savedLink()
         guard link.scheme == "https" else { throw .notSecure }
         let settings = URLSessionConfiguration.ephemeral
+        settings.waitsForConnectivity = true
         settings.timeoutIntervalForResource = 30
         let session = URLSession(configuration: settings)
         defer { session.finishTasksAndInvalidate() }

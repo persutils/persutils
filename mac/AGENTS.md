@@ -26,8 +26,9 @@ Small macOS utilities. Run the commands below from the repository root.
 - Build, test and install with `sh mac/aired/build.sh`.
 - Approved exception: it reads the user's feed over HTTPS, and only
   `mac/aired/Sources/Aired/feed.swift` may connect.
-- Approved exception: it may check its feed when the display wakes while its
-  icon is behind the menu bar overflow button, which cannot be detected.
+- Approved exception: it may check its feed when the display wakes or the user
+  switches back while its icon is behind the menu bar overflow button, which
+  cannot be detected.
 
 ## Jellyfin Caffeinate
 - GitHub builds and releases it. Raise `Version` in its project file with every

@@ -6,7 +6,9 @@ import AppKit
     private var episodes: [Episode]?
     private var history = History.saved()
     private var status = "Not checked yet"
-    private var hasStarted = false
+    private var lastCheck: Date?
+    private var isCheckWanted = true
+    private var isSwitchedOut = false
     private var isChecking = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -15,20 +17,43 @@ import AppKit
         item.menu = menu
         showMenu()
         NotificationCenter.default.addObserver(
-            self, selector: #selector(checkOnceVisible),
+            self, selector: #selector(checkIfWanted),
             name: NSWindow.didChangeScreenNotification, object: item.button?.window)
-        checkOnceVisible()
+        let system = NSWorkspace.shared.notificationCenter
+        system.addObserver(
+            self, selector: #selector(displayWoke), name: NSWorkspace.screensDidWakeNotification, object: nil)
+        system.addObserver(
+            self, selector: #selector(userLeft), name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
+        system.addObserver(
+            self, selector: #selector(userReturned), name: NSWorkspace.sessionDidBecomeActiveNotification, object: nil)
+        checkIfWanted()
     }
 
-    @objc private func checkOnceVisible() {
-        guard !hasStarted, item.button?.window?.screen != nil else { return }
-        hasStarted = true
-        check()
+    @objc private func displayWoke() {
+        isCheckWanted = true
+        checkIfWanted()
+    }
+
+    @objc private func userLeft() {
+        isSwitchedOut = true
+    }
+
+    @objc private func userReturned() {
+        isSwitchedOut = false
+        isCheckWanted = true
+        checkIfWanted()
+    }
+
+    @objc private func checkIfWanted() {
+        guard isCheckWanted, !isSwitchedOut, item.button?.window?.screen != nil else { return }
+        isCheckWanted = false
+        if Feed.isDue(after: lastCheck) { check() }
     }
 
     @objc private func check() {
         guard !isChecking else { return }
         isChecking = true
+        lastCheck = .now
         status = "Checking…"
         showMenu()
         Task {
