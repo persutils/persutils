@@ -1,0 +1,44 @@
+name: desklamp
+
+on:
+  push:
+    branches: [main]
+    paths: [web/desklamp/**, .github/workflows/desklamp.yml]
+
+permissions: {}
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ github.run_number }}
+    defaults:
+      run:
+        working-directory: web/desklamp
+    steps:
+      - name: Fetch
+        working-directory: .
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - name: Build
+        run: |
+          bash libraries.sh
+          node node_modules/typescript/bin/tsc -p .
+          node node_modules/typescript/bin/tsc -p tsconfig.worker.json
+          node build.mjs
+      - name: Test in Edge
+        run: node node_modules/@playwright/test/cli.js test
+      - name: Release
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "desklamp-$VERSION" dist/DeskLamp.html \
+            --target "$GITHUB_SHA" \
+            --title "DeskLamp $VERSION" \
+            --notes "SHA-256: $(sha256sum dist/DeskLamp.html | cut -d' ' -f1)"
