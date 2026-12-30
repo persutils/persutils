@@ -1,5 +1,16 @@
 import AppKit
 
+extension Timer {
+    @MainActor static func repeating(
+        every interval: TimeInterval, tolerance: TimeInterval, target: Any, _ action: Selector
+    ) -> Timer {
+        let timer = Timer(timeInterval: interval, target: target, selector: action, userInfo: nil, repeats: true)
+        timer.tolerance = tolerance
+        RunLoop.main.add(timer, forMode: .common)
+        return timer
+    }
+}
+
 extension NSView {
     func menuItem() -> NSMenuItem {
         let item = NSMenuItem()
