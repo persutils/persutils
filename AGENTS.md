@@ -5,7 +5,9 @@ Small macOS utilities. One folder per app.
 ## Platform
 - macOS 27 on Apple silicon only.
 - App builds run locally. GitHub workflows use Linux runners only.
-- Workflows use only shell and `git`. External actions are blocked.
+- Workflows use only tools already on the runner. External actions are blocked.
+- GitHub builds and releases Jellyfin Caffeinate. Raise `Version` in its project
+  file with every change.
 
 ## Scope
 - Make one small, approved change at a time.
@@ -15,6 +17,8 @@ Small macOS utilities. One folder per app.
 ## Code
 - Use the first simple solution that works.
 - No third-party dependencies.
+- Approved exception: Jellyfin Caffeinate compiles against `Jellyfin.Controller`,
+  which is not shipped.
 - No network connections, including localhost, without prior approval.
 - Keep every file under 300 lines and agent instruction files under 200.
 - Write code that needs no comments. Comment only what cannot be made obvious.
@@ -29,7 +33,7 @@ Small macOS utilities. One folder per app.
 ## Visibility
 - Run nothing the user cannot see. Pause when the menu bar item is not shown
   or the display sleeps.
-- Approved exception: the Jellyfin sleep app runs in the background, no icon.
+- Approved exception: Jellyfin Caffeinate runs inside Jellyfin with no icon.
 - Approved exception: Monitor may keep sampling behind the menu bar overflow
   button, which cannot be detected.
 - Approved exception: Monitor may keep sampling while the menu bar is hidden
