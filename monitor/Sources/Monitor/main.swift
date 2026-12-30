@@ -21,18 +21,17 @@ import ServiceManagement
         item.isVisible = true
 
         let menu = NSMenu()
-        let sections = [
-            ("Network", "arrow.up.arrow.down", networkMenu.menu),
-            ("Disk", "internaldrive", diskMenu.menu),
-            ("CPU", "cpu", cpuMenu.menu),
-            ("Memory", "memorychip", memoryMenu.menu),
-        ]
-        for (title, symbol, submenu) in sections {
-            let section = menu.addItem(withTitle: title, action: nil, keyEquivalent: "")
-            section.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-            section.preferredImageVisibility = .visible
-            section.submenu = submenu
-        }
+        let left = SectionView([[
+            HeadingRow("Network", symbol: "arrow.up.arrow.down"), networkMenu.section, SeparatorRow(),
+            HeadingRow("CPU", symbol: "cpu"), cpuMenu.section,
+        ]])
+        let right = SectionView([[
+            HeadingRow("Disk", symbol: "internaldrive"), diskMenu.section, SeparatorRow(),
+            HeadingRow("Memory", symbol: "memorychip"), memoryMenu.section,
+        ]])
+        menu.addItem(ColumnsView(left, right).menuItem())
+        menu.addItem(.separator())
+        menu.addItem(ActivityMonitor.menuItem())
         menu.addItem(.separator())
         loginItem.target = self
         menu.addItem(loginItem)
@@ -59,8 +58,15 @@ import ServiceManagement
 
     func menuWillOpen(_ menu: NSMenu) {
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        cpuMenu.preload()
-        memoryMenu.preload()
+        networkMenu.open()
+        cpuMenu.open()
+        memoryMenu.open()
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        networkMenu.close()
+        cpuMenu.close()
+        memoryMenu.close()
     }
 
     @objc private func toggleLogin() {

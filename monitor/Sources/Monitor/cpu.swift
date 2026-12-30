@@ -48,9 +48,9 @@ final class CPUMenu: UsageMenu {
         shares = nil
     }
 
-    override func preload() {
+    override func open() {
         clearProcesses()
-        super.preload()
+        super.open()
     }
 
     override func showGraph() {

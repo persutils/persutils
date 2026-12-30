@@ -1,16 +1,10 @@
 import AppKit
 
 @MainActor final class DiskMenu {
-    let menu = NSMenu()
     private let available = InfoRow("Available", indented: true)
     private let used = InfoRow("Used", indented: true)
     private let total = InfoRow("Total", indented: true)
-
-    init() {
-        menu.addItem(SectionView([[available, used, total]]).menuItem())
-        menu.addItem(.separator())
-        menu.addItem(ActivityMonitor.menuItem())
-    }
+    private(set) lazy var section = SectionView([[available, used, total]])
 
     func show(total: Int?, available: Int64?) {
         let used = total.flatMap { total in available.map { Int64(total) - $0 } }
