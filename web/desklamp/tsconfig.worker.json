@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "files": [
+    "src/search.js",
+    "src/worker/pack.js",
+    "src/worker/state.js",
+    "src/worker/rank.js",
+    "src/worker/handlers.js"
+  ]
+}
