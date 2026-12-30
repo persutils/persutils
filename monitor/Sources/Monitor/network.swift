@@ -130,13 +130,9 @@ private final class TrafficRow: NSView {
 
     override init() {
         super.init()
-        menu.addItem(graph.menuItem())
-        menu.addItem(download.menuItem())
-        menu.addItem(upload.menuItem())
-        menu.addItem(.separator())
         header.show("", "↓", "↑")
-        menu.addItem(header.menuItem())
-        processRows.forEach { menu.addItem($0.menuItem()) }
+        let section = SectionView([[graph, download, upload, SeparatorRow(), header], processRows])
+        menu.addItem(section.menuItem())
         menu.addItem(.separator())
         menu.addItem(ActivityMonitor.menuItem())
         menu.delegate = self
