@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-pid=$(pgrep -x Monitor) || { echo "Monitor is not running"; exit 1; }
+pid=$(pgrep -u "$(id -u)" -x Monitor) || { echo "Monitor is not running"; exit 1; }
 log="$HOME/Library/Logs/persutils/monitor.csv"
 mkdir -p "$(dirname "$log")"
 touch "$log"
