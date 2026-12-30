@@ -1,6 +1,7 @@
 import AppKit
+import ServiceManagement
 
-@MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu = NSMenu()
     private var episodes: [Episode]?
@@ -15,6 +16,7 @@ import AppKit
         item.behavior = [.removalAllowed, .terminationOnRemoval]
         item.isVisible = true
         item.menu = menu
+        menu.delegate = self
         showMenu()
         NotificationCenter.default.addObserver(
             self, selector: #selector(checkIfWanted),
@@ -27,6 +29,10 @@ import AppKit
         system.addObserver(
             self, selector: #selector(userReturned), name: NSWorkspace.sessionDidBecomeActiveNotification, object: nil)
         checkIfWanted()
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        showMenu()
     }
 
     @objc private func displayWoke() {
@@ -84,6 +90,20 @@ import AppKit
         showMenu()
     }
 
+    @objc private func toggleLogin() {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled {
+                try service.unregister()
+            } else {
+                try service.register()
+            }
+        } catch {
+            guard service.status == .requiresApproval else { return showAlert("Open at Login Didn’t Change", error.localizedDescription) }
+        }
+        if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+    }
+
     private func showAlert(_ title: String, _ advice: String) {
         let alert = NSAlert()
         alert.messageText = title
@@ -108,6 +128,10 @@ import AppKit
         let checkNow = menu.addItem(withTitle: "Check Now", action: #selector(check), keyEquivalent: "")
         checkNow.target = self
         checkNow.subtitle = status
+        menu.addItem(.separator())
+        let login = menu.addItem(withTitle: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
+        login.target = self
+        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Aired", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
