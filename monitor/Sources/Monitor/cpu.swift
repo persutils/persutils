@@ -19,7 +19,7 @@ final class CPUMenu: UsageMenu {
     private var history: [Int] = []
     private var systemHistory: [Int] = []
     private let dots = [CPUMenu.dot(.systemBlue), CPUMenu.dot(.systemRed, "square.fill"), nil]
-    private var shares: [Int?] = [nil, nil, nil]
+    private var shares: [Int]?
 
     init() {
         super.init(graph: "CPU use, last 2 minutes", names: Self.names, processes: { Processes.topCPU($0) }) {
@@ -33,19 +33,19 @@ final class CPUMenu: UsageMenu {
             .withSymbolConfiguration(size.applying(.init(paletteColors: [color])))
     }
 
-    func record(_ shares: [Int?]) {
+    func record(_ shares: [Int]?) {
         self.shares = shares
         if isOpen { showValues() }
-        guard let user = shares[0], let system = shares[1] else { return }
-        history = Calculations.history(history, adding: user + system, limit: GraphView.samples)
-        systemHistory = Calculations.history(systemHistory, adding: system, limit: GraphView.samples)
+        guard let shares else { return }
+        history = Calculations.history(history, adding: shares[0] + shares[1], limit: GraphView.samples)
+        systemHistory = Calculations.history(systemHistory, adding: shares[1], limit: GraphView.samples)
         if isOpen { showGraph() }
     }
 
     func clearHistory() {
         history = []
         systemHistory = []
-        shares = [nil, nil, nil]
+        shares = nil
     }
 
     override func preload() {
@@ -58,8 +58,8 @@ final class CPUMenu: UsageMenu {
     }
 
     override func showValues() {
-        for (index, share) in shares.enumerated() {
-            rows[index].show(Self.names[index], Calculations.percentText(share), icon: dots[index])
+        for (index, name) in Self.names.enumerated() {
+            rows[index].show(name, Calculations.percentText(shares?[index]), icon: dots[index])
         }
     }
 }
