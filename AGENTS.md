@@ -21,6 +21,8 @@ These rules cover `web/` too, except as listed in `web/AGENTS.md`.
 - Approved exception: Jellyfin Caffeinate compiles against `Jellyfin.Controller`,
   which is not shipped.
 - No network connections, including localhost, without prior approval.
+- Approved exception: Aired reads the user's feed over HTTPS, and only
+  `aired/Sources/Aired/feed.swift` may connect.
 - Apps keep keys and tokens in Keychain only, never in code, settings files,
   logs, errors or tests.
 - Keep every file under 300 lines and agent instruction files under 200.
@@ -41,6 +43,8 @@ These rules cover `web/` too, except as listed in `web/AGENTS.md`.
   button, which cannot be detected.
 - Approved exception: Monitor may keep sampling while the menu bar is hidden
   in full screen, or while the screen is locked but still on.
+- Approved exception: Aired may check its feed when the display wakes while its
+  icon is behind the menu bar overflow button, which cannot be detected.
 
 ## Privacy
 - No personal information in code, commits, branches or pull requests.
