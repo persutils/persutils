@@ -34,9 +34,7 @@ struct Library {
                 episode.showKeys.contains(Release.key($0.lastPathComponent))
             }
             guard matches.count == 1, let show = matches.first else { return .noShowFolder }
-            let season = try Self.folders(in: show).first {
-                $0.lastPathComponent.wholeMatch(of: /[Ss]eason (\d+)/).flatMap { Int($0.1) } == episode.season
-            } ?? show.appending(path: String(format: "Season %02d", episode.season), directoryHint: .isDirectory)
+            let season = try Self.season(episode.season, in: show)
             guard !Self.videos(in: season, levels: 1).contains(where: { $0.holds(episode) }) else { return .inLibrary }
             try Self.move(video.url, to: season.appending(path: Self.name(video, in: show)))
             return .filed
@@ -47,24 +45,33 @@ struct Library {
 
     static func move(_ video: URL, to target: URL) throws {
         let folder = target.deletingLastPathComponent()
-        let subtitles = subtitles(of: video)
+        let companions = companions(of: video)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try FileManager.default.moveItem(at: video, to: target)
-        for (subtitle, ending) in subtitles {
+        for (companion, ending) in companions {
             let name = target.deletingPathExtension().lastPathComponent + ending
-            try? FileManager.default.moveItem(at: subtitle, to: folder.appending(path: name))
+            try? FileManager.default.moveItem(at: companion, to: folder.appending(path: name))
         }
     }
 
-    private static func subtitles(of video: URL) -> [(URL, ending: String)] {
+    private static func companions(of video: URL) -> [(URL, ending: String)] {
         let name = video.deletingPathExtension().lastPathComponent
         return files(in: video.deletingLastPathComponent())
-            .filter { ["srt", "ass", "ssa", "sub", "idx", "sup", "vtt"].contains($0.pathExtension.lowercased()) }
-            .filter { $0.lastPathComponent.hasPrefix(name + ".") }
+            .filter { !Video.isVideo($0) }
+            .filter { $0.lastPathComponent.hasPrefix(name + ".") || $0.lastPathComponent.hasPrefix(name + "-thumb.") }
             .map { ($0, String($0.lastPathComponent.dropFirst(name.count))) }
     }
 
-    private static func name(_ video: Video, in show: URL) -> String {
+    static func number(of season: URL) -> Int? {
+        season.lastPathComponent.wholeMatch(of: /[Ss]eason (\d+)/).flatMap { Int($0.1) }
+    }
+
+    static func season(_ number: Int, in show: URL) throws -> URL {
+        try folders(in: show).first { Self.number(of: $0) == number }
+            ?? show.appending(path: String(format: "Season %02d", number), directoryHint: .isDirectory)
+    }
+
+    static func name(_ video: Video, in show: URL) -> String {
         let title = show.lastPathComponent.replacing(/\s*(?:\(\d{4}\)|\[).*$/, with: "")
         let numbers = video.release.numbers
         let first = String(format: "S%02dE%02d", video.release.season, numbers.lowerBound)
@@ -72,12 +79,13 @@ struct Library {
         return "\(title) \(first)\(last).\(video.url.pathExtension.lowercased())"
     }
 
-    private static func files(in folder: URL) -> [URL] {
-        (try? FileManager.default.contentsOfDirectory(
-            at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
+    static func files(in folder: URL) -> [URL] {
+        let found = try? FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+        return (found ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
-    private static func folders(in folder: URL) throws -> [URL] {
+    static func folders(in folder: URL) throws -> [URL] {
         try FileManager.default
             .contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)
             .filter { try $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true }
@@ -95,7 +103,7 @@ struct Library {
     }
 }
 
-private struct Video {
+struct Video {
     static let properties: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
 
     let url: URL
@@ -105,7 +113,7 @@ private struct Video {
 
     init?(_ url: URL) {
         let name = url.deletingPathExtension().lastPathComponent
-        guard ["mkv", "mp4", "m4v", "avi"].contains(url.pathExtension.lowercased()),
+        guard Self.isVideo(url),
               name.firstMatch(of: /(?i)\bsample\b/) == nil,
               let release = Release(name) ?? Release(url.deletingLastPathComponent().lastPathComponent),
               let values = try? url.resourceValues(forKeys: Self.properties), values.isRegularFile == true,
@@ -115,6 +123,10 @@ private struct Video {
         self.release = release
         self.size = size
         self.changed = changed
+    }
+
+    static func isVideo(_ url: URL) -> Bool {
+        ["mkv", "mp4", "m4v", "avi"].contains(url.pathExtension.lowercased())
     }
 
     func holds(_ episode: Episode) -> Bool {

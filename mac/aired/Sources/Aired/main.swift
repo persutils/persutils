@@ -15,6 +15,8 @@ import ServiceManagement
     private var watch: FolderWatch?
     private var isFiling = false
     private var isFilingWanted = false
+    private var isTidying = false
+    private var tidyStatus = ""
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         item.behavior = [.removalAllowed, .terminationOnRemoval]
@@ -161,6 +163,22 @@ import ServiceManagement
         fileEpisodes()
     }
 
+    @objc private func tidyShows() {
+        guard !isTidying, let shows = Folders.shows else { return }
+        isTidying = true
+        Task {
+            defer { isTidying = false }
+            do {
+                let tidy = try await Tidy.plan(for: shows)
+                guard await tidy.isConfirmed() else { return }
+                let moved = await tidy.apply()
+                tidyStatus = "Tidied \(moved) of \(Tidy.count(tidy.episodes.count))"
+            } catch {
+                showAlert("The TV Folder Can’t Be Read", error.localizedDescription)
+            }
+        }
+    }
+
     @objc private func toggleLogin() {
         let service = SMAppService.mainApp
         do {
@@ -203,6 +221,10 @@ import ServiceManagement
         let choose = menu.addItem(withTitle: "Choose TV Folder…", action: #selector(chooseShows), keyEquivalent: "")
         choose.target = self
         choose.subtitle = Folders.status
+        let tidyAction = Folders.shows == nil ? nil : #selector(tidyShows)
+        let tidy = menu.addItem(withTitle: "Tidy TV Folder…", action: tidyAction, keyEquivalent: "")
+        tidy.target = self
+        tidy.subtitle = tidyStatus
         let login = menu.addItem(withTitle: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off

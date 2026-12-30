@@ -1,0 +1,102 @@
+import Foundation
+
+struct Tidy: Sendable {
+    struct Move: Sendable {
+        let source: URL
+        let destination: URL
+    }
+
+    struct Stay: Sendable {
+        let file: URL
+        let reason: String
+    }
+
+    private(set) var episodes: [Move] = []
+    private(set) var staying: [Stay] = []
+
+    @concurrent static func plan(for shows: URL) async throws -> Tidy {
+        let folders = try Library.folders(in: shows)
+        var tidy = Tidy()
+        var videos = Library.files(in: shows).filter(Video.isVideo).map { ($0, nil as URL?) }
+        for show in folders {
+            videos += Library.files(in: show).filter(Video.isVideo).map { ($0, show) }
+            for season in try Library.folders(in: show) {
+                guard Library.number(of: season) ?? 0 > 0 else { continue }
+                videos += Library.files(in: season)
+                    .filter { Video($0) != nil }
+                    .map { ($0, show) }
+            }
+        }
+        for (file, show) in videos {
+            guard let video = Video(file) else {
+                tidy.staying.append(Stay(file: file, reason: "name is unclear"))
+                continue
+            }
+            guard let target = destination(of: video, in: show, among: folders) else {
+                tidy.staying.append(Stay(file: file, reason: "no matching show folder"))
+                continue
+            }
+            if target.path.localizedCaseInsensitiveCompare(file.path) == .orderedSame { continue }
+            if tidy.holds(video, at: target) {
+                tidy.staying.append(Stay(file: file, reason: "episode is already there"))
+            } else {
+                tidy.episodes.append(Move(source: file, destination: target))
+            }
+        }
+        return tidy
+    }
+
+    @concurrent func apply() async -> Int {
+        episodes.count { (try? Library.move($0.source, to: $0.destination)) != nil }
+    }
+
+    private static func destination(of video: Video, in show: URL?, among folders: [URL]) -> URL? {
+        let matches = folders.filter { Release.key($0.lastPathComponent) == Release.key(video.release.show) }
+        guard matches.count < 2, let folder = matches.first ?? show, show == nil || show == folder,
+              let season = try? Library.season(video.release.season, in: folder)
+        else { return nil }
+        return season.appending(path: Library.name(video, in: folder))
+    }
+
+    private func holds(_ video: Video, at target: URL) -> Bool {
+        let folder = target.deletingLastPathComponent()
+        let planned = episodes.map(\.destination).filter { $0.deletingLastPathComponent() == folder }
+        let present = Library.files(in: folder).filter { Video.isVideo($0) && $0.path != video.url.path } + planned
+        return present.compactMap { Release($0.deletingPathExtension().lastPathComponent) }.contains {
+            $0.season == video.release.season && $0.numbers.overlaps(video.release.numbers)
+        }
+    }
+}
+
+extension Tidy {
+    struct Row: Equatable {
+        let before: String
+        let after: String
+        let isStaying: Bool
+    }
+
+    var rows: [Row] {
+        staying.map { Row(before: Self.name($0.file), after: "Stays in place: \($0.reason)", isStaying: true) }
+            + episodes.map { Row(before: Self.name($0.source), after: Self.name($0.destination), isStaying: false) }
+    }
+
+    var question: String {
+        episodes.isEmpty ? "Nothing to Tidy" : "Tidy \(Self.count(episodes.count))?"
+    }
+
+    var details: String {
+        let rest = staying.count == 1 ? "1 video will stay in place." : "\(staying.count) videos will stay in place."
+        return [episodes.isEmpty ? nil : "You can’t undo this.", staying.isEmpty ? nil : rest]
+            .compactMap { $0 }.joined(separator: " ")
+    }
+
+    static func count(_ episodes: Int) -> String {
+        episodes == 1 ? "1 Video" : "\(episodes) Videos"
+    }
+
+    private static func name(_ file: URL) -> String {
+        let folder = file.deletingLastPathComponent()
+        let season = Library.number(of: folder) == nil ? "" : folder.lastPathComponent + " / "
+        return season + file.lastPathComponent
+    }
+}
