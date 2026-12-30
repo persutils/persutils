@@ -1,12 +1,17 @@
 import AppKit
 
-struct ProcessTraffic: Equatable {
-    let name: String
-    let down: UInt64
-    let up: UInt64
+struct ProcessTraffic: ProcessEntry, Equatable {
+    var name: String
+    var down: UInt64
+    var up: UInt64
     var pid: pid_t = 0
     var icon: NSImage? = nil
-    var total: UInt64 { down + up }
+    var amount: UInt64 { down + up }
+
+    mutating func add(_ other: ProcessTraffic) {
+        down += other.down
+        up += other.up
+    }
 }
 
 enum Traffic {
@@ -15,28 +20,7 @@ enum Traffic {
         guard let result = Processes.output(of: "/usr/bin/nettop", arguments) else { return nil }
         let processes = parse(result.text)
         guard !processes.isEmpty else { return nil }
-        return grouped(processes, count: count, naming: named)
-    }
-
-    static func named(_ process: ProcessTraffic) -> ProcessTraffic {
-        let identity = Processes.identity(process.name, pid: process.pid)
-        return ProcessTraffic(
-            name: identity.name, down: process.down, up: process.up, pid: process.pid, icon: identity.icon)
-    }
-
-    static func grouped(
-        _ processes: [ProcessTraffic], count: Int, naming: (ProcessTraffic) -> ProcessTraffic = { $0 }
-    ) -> [ProcessTraffic] {
-        let active = processes.filter { $0.total > 0 }.map(naming)
-        let groups = Dictionary(grouping: active, by: \.name).map { name, group in
-            ProcessTraffic(
-                name: group.count > 1 ? "\(name) (\(group.count))" : name,
-                down: group.reduce(0) { $0 + $1.down },
-                up: group.reduce(0) { $0 + $1.up },
-                icon: group.compactMap(\.icon).first
-            )
-        }
-        return Array(groups.sorted { ($0.total, $1.name) > ($1.total, $0.name) }.prefix(count))
+        return Processes.grouped(processes.filter { $0.amount > 0 }.map(Processes.named), count: count)
     }
 
     static func parse(_ output: String) -> [ProcessTraffic] {

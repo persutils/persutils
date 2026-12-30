@@ -1,10 +1,22 @@
 import AppKit
 
-struct ProcessUsage: Equatable {
-    let name: String
-    let amount: UInt64
+protocol ProcessEntry {
+    var name: String { get set }
+    var pid: pid_t { get set }
+    var icon: NSImage? { get set }
+    var amount: UInt64 { get }
+    mutating func add(_ other: Self)
+}
+
+struct ProcessUsage: ProcessEntry, Equatable {
+    var name: String
+    var amount: UInt64
     var pid: pid_t = 0
     var icon: NSImage? = nil
+
+    mutating func add(_ other: ProcessUsage) {
+        amount += other.amount
+    }
 }
 
 enum Processes {
@@ -38,9 +50,10 @@ enum Processes {
         return (String(decoding: data, as: UTF8.self), task.processIdentifier)
     }
 
-    static func named(_ process: ProcessUsage) -> ProcessUsage {
-        let found = identity(process.name, pid: process.pid)
-        return ProcessUsage(name: found.name, amount: process.amount, pid: process.pid, icon: found.icon)
+    static func named<Entry: ProcessEntry>(_ process: Entry) -> Entry {
+        var named = process
+        (named.name, named.icon) = identity(process.name, pid: process.pid)
+        return named
     }
 
     static func identity(_ name: String, pid: pid_t) -> (name: String, icon: NSImage?) {
@@ -73,13 +86,14 @@ enum Processes {
         return app.icon
     }
 
-    static func grouped(_ processes: [ProcessUsage], count: Int) -> [ProcessUsage] {
+    static func grouped<Entry: ProcessEntry>(_ processes: [Entry], count: Int) -> [Entry] {
         let groups = Dictionary(grouping: processes, by: \.name).map { name, group in
-            ProcessUsage(
-                name: group.count > 1 ? "\(name) (\(group.count))" : name,
-                amount: group.reduce(0) { $0 + $1.amount },
-                icon: group.compactMap(\.icon).first
-            )
+            var merged = group[0]
+            group.dropFirst().forEach { merged.add($0) }
+            merged.name = group.count > 1 ? "\(name) (\(group.count))" : name
+            merged.pid = 0
+            merged.icon = group.compactMap(\.icon).first
+            return merged
         }
         return Array(groups.sorted { ($0.amount, $1.name) > ($1.amount, $0.name) }.prefix(count))
     }
