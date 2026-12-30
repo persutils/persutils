@@ -56,3 +56,25 @@ private func history(for episodes: [Episode]) -> History {
     let text = String(decoding: try #require(settings.data(forKey: "history")), as: UTF8.self)
     #expect(!text.lowercased().contains("ferry"))
 }
+
+@Test func remembersWhereEpisodesWereFiled() throws {
+    let first = try episode(1)
+    let second = try episode(2)
+    var history = history(for: [first, second])
+    #expect(!history.isWaiting(first))
+    history.markOpened(first)
+    history.markOpened(second)
+    history.record([first: .filed, second: .noShowFolder])
+    #expect(!history.isWaiting(first))
+    #expect(history.isWaiting(second))
+    history.markOpened(first)
+    #expect(history.isWaiting(first))
+    #expect(history.filing(for: first) == nil)
+}
+
+@Test func readsHistorySavedByEarlierVersions() throws {
+    let settings = try #require(UserDefaults(suiteName: "AiredEarlierTests"))
+    defer { settings.removePersistentDomain(forName: "AiredEarlierTests") }
+    settings.set(Data(#"{"opened":["a"],"firstChecked":0}"#.utf8), forKey: "history")
+    #expect(History.saved(in: settings) != History())
+}
