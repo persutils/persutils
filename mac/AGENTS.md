@@ -29,6 +29,8 @@ Small macOS utilities. Run the commands below from the repository root.
 - Approved exception: it may check its feed when the display wakes or the user
   switches back while its icon is behind the menu bar overflow button, which
   cannot be detected.
+- Approved exception: it may file finished episodes while its icon is behind the
+  menu bar overflow button, which cannot be detected.
 
 ## Jellyfin Caffeinate
 - GitHub builds and releases it. Raise `Version` in its project file with every
