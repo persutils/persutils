@@ -15,7 +15,7 @@ enum Traffic {
         guard let result = Processes.output(of: "/usr/bin/nettop", arguments) else { return nil }
         let processes = parse(result.text)
         guard !processes.isEmpty else { return nil }
-        return grouped(processes.map(named), count: count)
+        return grouped(processes, count: count, naming: named)
     }
 
     static func named(_ process: ProcessTraffic) -> ProcessTraffic {
@@ -24,8 +24,10 @@ enum Traffic {
             name: identity.name, down: process.down, up: process.up, pid: process.pid, icon: identity.icon)
     }
 
-    static func grouped(_ processes: [ProcessTraffic], count: Int) -> [ProcessTraffic] {
-        let active = processes.filter { $0.total > 0 }
+    static func grouped(
+        _ processes: [ProcessTraffic], count: Int, naming: (ProcessTraffic) -> ProcessTraffic = { $0 }
+    ) -> [ProcessTraffic] {
+        let active = processes.filter { $0.total > 0 }.map(naming)
         let groups = Dictionary(grouping: active, by: \.name).map { name, group in
             ProcessTraffic(
                 name: group.count > 1 ? "\(name) (\(group.count))" : name,
