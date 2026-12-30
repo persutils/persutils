@@ -5,7 +5,7 @@ scratch="$HOME/Library/Caches/persutils/monitor"
 swift test --scratch-path "$scratch"
 swift build -c release --scratch-path "$scratch"
 binary="$(swift build -c release --scratch-path "$scratch" --show-bin-path)/Monitor"
-app="$HOME/Applications/Monitor.app"
+app="/Applications/Monitor.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
 cp "$binary" "$app/Contents/MacOS/Monitor"
@@ -24,7 +24,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
-    <string>com.github.persutils.monitor</string>
+    <string>com.github.persutils.system-monitor</string>
     <key>CFBundleName</key>
     <string>Monitor</string>
     <key>CFBundlePackageType</key>
