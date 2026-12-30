@@ -14,7 +14,7 @@ struct Tidy: Sendable {
     private(set) var episodes: [Move] = []
     private(set) var staying: [Stay] = []
 
-    @concurrent static func plan(for shows: URL) async throws -> Tidy {
+    @concurrent static func plan(for shows: URL, history: History = History()) async throws -> Tidy {
         let folders = try Library.folders(in: shows)
         var tidy = Tidy()
         var videos = Library.files(in: shows).filter(Video.isVideo).map { ($0, nil as URL?) }
@@ -32,7 +32,7 @@ struct Tidy: Sendable {
                 tidy.staying.append(Stay(file: file, reason: "name is unclear"))
                 continue
             }
-            guard let target = destination(of: video, in: show, among: folders) else {
+            guard let target = destination(of: video, in: show, among: folders, history) else {
                 tidy.staying.append(Stay(file: file, reason: "no matching show folder"))
                 continue
             }
@@ -50,8 +50,8 @@ struct Tidy: Sendable {
         episodes.count { (try? Library.move($0.source, to: $0.destination)) != nil }
     }
 
-    private static func destination(of video: Video, in show: URL?, among folders: [URL]) -> URL? {
-        let matches = folders.filter { Release.key($0.lastPathComponent) == Release.key(video.release.show) }
+    private static func destination(of video: Video, in show: URL?, among folders: [URL], _ history: History) -> URL? {
+        let matches = Library.matches(for: [Release.key(video.release.show)], in: folders, history)
         guard matches.count < 2, let folder = matches.first ?? show, show == nil || show == folder,
               let season = try? Library.season(video.release.season, in: folder)
         else { return nil }

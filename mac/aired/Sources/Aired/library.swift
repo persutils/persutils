@@ -9,6 +9,7 @@ enum Filing: String, Codable {
 
 struct Library {
     let shows: URL
+    var history = History()
 
     @concurrent func file(_ episodes: [Episode]) async -> (outcomes: [Episode: Filing], needsRetry: Bool) {
         let videos = Self.videos(in: shows, levels: 2)
@@ -30,9 +31,7 @@ struct Library {
 
     private func file(_ video: Video, as episode: Episode) -> Filing {
         do {
-            let matches = try Self.folders(in: shows).filter {
-                episode.showKeys.contains(Release.key($0.lastPathComponent))
-            }
+            let matches = Self.matches(for: episode.showKeys, in: try Self.folders(in: shows), history)
             guard matches.count == 1, let show = matches.first else { return .noShowFolder }
             let season = try Self.season(episode.season, in: show)
             guard !Self.videos(in: season, levels: 1).contains(where: { $0.holds(episode) }) else { return .inLibrary }
@@ -41,6 +40,22 @@ struct Library {
         } catch {
             return .failed
         }
+    }
+
+    func addFolder(for show: Show) throws {
+        let isPresent = try Self.folders(in: shows).contains { Self.holds($0, show.id) }
+        guard !isPresent else { return }
+        let folder = shows.appending(path: show.folderName, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+    }
+
+    static func matches(for keys: Set<String>, in folders: [URL], _ history: History) -> [URL] {
+        if let id = history.showID(for: keys), let folder = folders.first(where: { holds($0, id) }) { return [folder] }
+        return folders.filter { keys.contains(Release.key($0.lastPathComponent)) }
+    }
+
+    private static func holds(_ folder: URL, _ id: Int) -> Bool {
+        folder.lastPathComponent.contains("[tmdbid-\(id)]")
     }
 
     static func move(_ video: URL, to target: URL) throws {
