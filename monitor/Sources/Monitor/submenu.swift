@@ -1,10 +1,10 @@
 import AppKit
 
-@MainActor class UsageMenu: NSObject, NSMenuDelegate {
-    let menu = NSMenu()
+@MainActor class UsageMenu: NSObject {
     let graph: GraphView
     let rows: [InfoRow]
     private lazy var processRows = (0..<5).map { _ in InfoRow("…", indented: true) }
+    private(set) lazy var section = SectionView([[graph], rows, [SeparatorRow()], processRows])
     private let topProcesses: @Sendable (Int) -> [ProcessUsage]?
     private let amountText: (UInt64) -> String
     private var timer: Timer?
@@ -22,32 +22,24 @@ import AppKit
         topProcesses = processes
         amountText = amount
         super.init()
-        menu.addItem(SectionView([[graph], rows, [SeparatorRow()], processRows]).menuItem())
-        menu.addItem(.separator())
-        menu.addItem(ActivityMonitor.menuItem())
-        menu.delegate = self
     }
 
     func showGraph() {}
 
     func showValues() {}
 
-    func preload() {
-        refreshProcesses()
-    }
-
     func clearProcesses() {
         processRows.forEach { $0.show("…", "") }
     }
 
-    func menuWillOpen(_ menu: NSMenu) {
+    func open() {
         ticks = 0
         showGraph()
         refresh()
         timer = Timer.repeating(every: 2, tolerance: 0.5, target: self, #selector(refresh))
     }
 
-    func menuDidClose(_ menu: NSMenu) {
+    func close() {
         timer?.invalidate()
         timer = nil
     }

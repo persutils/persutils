@@ -115,8 +115,7 @@ private final class TrafficRow: NSView {
     }
 }
 
-@MainActor final class NetworkMenu: NSObject, NSMenuDelegate {
-    let menu = NSMenu()
+@MainActor final class NetworkMenu: NSObject {
     private lazy var graph = GraphView("Network speed, last 2 minutes")
     private var received: [Int] = []
     private var sent: [Int] = []
@@ -125,17 +124,13 @@ private final class TrafficRow: NSView {
     private let dots = [CPUMenu.dot(.systemBlue), CPUMenu.dot(.systemRed, "square.fill")]
     private lazy var header = TrafficRow(color: .secondaryLabelColor)
     private lazy var processRows = (0..<5).map { _ in TrafficRow() }
+    private(set) lazy var section = SectionView([[graph, download, upload, SeparatorRow(), header], processRows])
     private var timer: Timer?
     private var loading = false
 
     override init() {
         super.init()
         header.show("", "↓", "↑")
-        let section = SectionView([[graph, download, upload, SeparatorRow(), header], processRows])
-        menu.addItem(section.menuItem())
-        menu.addItem(.separator())
-        menu.addItem(ActivityMonitor.menuItem())
-        menu.delegate = self
     }
 
     func show(down: Double?, up: Double?) {
@@ -152,14 +147,14 @@ private final class TrafficRow: NSView {
         sent = []
     }
 
-    func menuWillOpen(_ menu: NSMenu) {
+    func open() {
         processRows.forEach { $0.show("…", "", "") }
         graph.show(up: sent, down: received)
         refresh()
         timer = Timer.repeating(every: 10, tolerance: 1, target: self, #selector(refresh))
     }
 
-    func menuDidClose(_ menu: NSMenu) {
+    func close() {
         timer?.invalidate()
         timer = nil
     }

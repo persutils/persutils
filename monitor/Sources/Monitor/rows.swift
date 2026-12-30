@@ -48,6 +48,38 @@ final class SeparatorRow: NSView {
     required init?(coder: NSCoder) { nil }
 }
 
+final class ColumnsView: NSView {
+    override var isFlipped: Bool { true }
+
+    init(_ left: NSView, _ right: NSView) {
+        let gap: CGFloat = 21
+        let height = max(left.frame.height, right.frame.height)
+        super.init(frame: NSRect(x: 0, y: 0, width: left.frame.width + gap + right.frame.width, height: height))
+        left.setFrameOrigin(.zero)
+        right.setFrameOrigin(NSPoint(x: left.frame.width + gap, y: 0))
+        let line = NSBox(frame: NSRect(x: left.frame.width + 10, y: 6, width: 1, height: height - 12))
+        line.boxType = .separator
+        [left, right, line].forEach { addSubview($0) }
+    }
+
+    required init?(coder: NSCoder) { nil }
+}
+
+final class HeadingRow: NSView {
+    init(_ title: String, symbol: String) {
+        super.init(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        let icon = NSImageView(frame: NSRect(x: 14, y: 4, width: 16, height: 16))
+        icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        let label = NSTextField(labelWithString: title)
+        label.frame = NSRect(x: 36, y: 4, width: 210, height: 17)
+        label.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
+        addSubview(icon)
+        addSubview(label)
+    }
+
+    required init?(coder: NSCoder) { nil }
+}
+
 final class InfoRow: NSView {
     private let name = NSTextField(labelWithString: "")
     private let value = NSTextField(labelWithString: "")
