@@ -1,6 +1,7 @@
 # persutils
 
-Small macOS utilities. One folder per app.
+Small macOS utilities, one folder per app, and web tools in `web/`.
+These rules cover `web/` too, except as listed in `web/AGENTS.md`.
 
 ## Platform
 - macOS 27 on Apple silicon only.
