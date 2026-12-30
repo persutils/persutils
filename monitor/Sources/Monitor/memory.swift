@@ -7,7 +7,7 @@ struct Memory {
     let total = ProcessInfo.processInfo.physicalMemory
 
     var used: UInt64 { app + wired + compressed }
-    var free: UInt64 { total > used ? total - used : 0 }
+    var available: UInt64 { total > used ? total - used : 0 }
     var percentUsed: Int? { Calculations.percent(Double(used), of: Double(total)) }
 
     init?(host: host_t) {
@@ -28,7 +28,7 @@ struct Memory {
 }
 
 final class MemoryMenu: UsageMenu {
-    private static let names = ["Pressure", "App", "Wired", "Compressed", "Free", "Swap"]
+    private static let names = ["Pressure", "App", "Wired", "Compressed", "Available", "Swap"]
     private let host: host_t
     private var history: [Int] = []
 
@@ -61,7 +61,7 @@ final class MemoryMenu: UsageMenu {
             gigabytes(memory?.app),
             gigabytes(memory?.wired),
             gigabytes(memory?.compressed),
-            gigabytes(memory?.free),
+            gigabytes(memory?.available),
             swap.map { "\(gigabytes($0.used)) of \(gigabytes($0.total))" } ?? "–",
         ]
         for (index, value) in values.enumerated() {
