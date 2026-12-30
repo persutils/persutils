@@ -69,9 +69,10 @@ import Testing
 
 @Test func networkTraffic() {
     let output = ",bytes_in,bytes_out,\nold.9,5,5,\n,bytes_in,bytes_out,\ncom.apple.Web.26,10,20,\nArqAgent.27,1,100,\nidle.3,0,0,\n"
-    #expect(Traffic.grouped(Traffic.parse(output), count: 5) == [
+    #expect(Processes.grouped(Traffic.parse(output), count: 5) == [
         ProcessTraffic(name: "ArqAgent", down: 1, up: 100),
         ProcessTraffic(name: "com.apple.Web", down: 10, up: 20),
+        ProcessTraffic(name: "idle", down: 0, up: 0),
     ])
     #expect(Traffic.text(491) == "0K")
     #expect(Traffic.text(555) == "1K")
