@@ -74,9 +74,9 @@ import Testing
         ProcessTraffic(name: "com.apple.Web", down: 10, up: 20),
         ProcessTraffic(name: "idle", down: 0, up: 0),
     ])
-    #expect(Traffic.text(491) == "0K")
-    #expect(Traffic.text(555) == "1K")
-    #expect(Traffic.text(5_000_000) == "5.0M")
+    #expect(Calculations.rateText(491) == "0K")
+    #expect(Calculations.rateText(555) == "1K")
+    #expect(Calculations.rateText(5_000_000) == "5.0M")
 }
 
 @Test func storage() {
