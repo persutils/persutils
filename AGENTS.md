@@ -20,6 +20,8 @@ Small macOS utilities. One folder per app.
 - Approved exception: Jellyfin Caffeinate compiles against `Jellyfin.Controller`,
   which is not shipped.
 - No network connections, including localhost, without prior approval.
+- Apps keep keys and tokens in Keychain only, never in code, settings files,
+  logs, errors or tests.
 - Keep every file under 300 lines and agent instruction files under 200.
 - Write code that needs no comments. Comment only what cannot be made obvious.
 - Check platform behaviour against current official documentation.
