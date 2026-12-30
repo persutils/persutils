@@ -48,11 +48,6 @@ final class CPUMenu: UsageMenu {
         shares = nil
     }
 
-    override func open() {
-        clearProcesses()
-        super.open()
-    }
-
     override func showGraph() {
         graph.show(history, lower: systemHistory)
     }

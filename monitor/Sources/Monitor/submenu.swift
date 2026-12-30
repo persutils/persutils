@@ -28,10 +28,6 @@ import AppKit
 
     func showValues() {}
 
-    func clearProcesses() {
-        processRows.forEach { $0.show("…", "") }
-    }
-
     func open() {
         ticks = 0
         showGraph()

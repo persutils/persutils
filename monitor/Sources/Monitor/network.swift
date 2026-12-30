@@ -131,6 +131,7 @@ private final class TrafficRow: NSView {
     override init() {
         super.init()
         header.show("", "↓", "↑")
+        processRows.forEach { $0.show("…", "", "") }
     }
 
     func show(down: Double?, up: Double?) {
@@ -148,7 +149,6 @@ private final class TrafficRow: NSView {
     }
 
     func open() {
-        processRows.forEach { $0.show("…", "", "") }
         graph.show(up: sent, down: received)
         refresh()
         timer = Timer.repeating(every: 10, tolerance: 1, target: self, #selector(refresh))
