@@ -1,19 +1,17 @@
 import AppKit
 
-@MainActor final class DiskMenu: NSObject, NSMenuDelegate {
+@MainActor final class DiskMenu {
     let menu = NSMenu()
-    private lazy var available = InfoRow("Available", indented: true)
-    private lazy var used = InfoRow("Used", indented: true)
-    private lazy var total = InfoRow("Total", indented: true)
+    private let available = InfoRow("Available", indented: true)
+    private let used = InfoRow("Used", indented: true)
+    private let total = InfoRow("Total", indented: true)
 
-    override init() {
-        super.init()
+    init() {
         menu.addItem(available.menuItem())
         menu.addItem(used.menuItem())
         menu.addItem(total.menuItem())
         menu.addItem(.separator())
         menu.addItem(ActivityMonitor.menuItem())
-        menu.delegate = self
     }
 
     func show(total: Int?, available: Int64?) {
