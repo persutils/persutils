@@ -32,6 +32,7 @@ These rules cover `web/` too, except as listed in `web/AGENTS.md`.
 - Approved exception: Monitor reads the undocumented memory pressure level
   `kern.memorystatus_vm_pressure_level`.
 - Build, test and install Monitor with `sh monitor/build.sh`.
+- Build, test and install Aired with `sh aired/build.sh`.
 - After changing sampling or drawing in Monitor, restart it and run
   `sh monitor/measure.sh` with the menu closed.
 
