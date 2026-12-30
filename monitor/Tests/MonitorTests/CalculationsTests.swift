@@ -22,6 +22,8 @@ import Testing
     #expect(Calculations.percentText(69) == "69%")
     #expect(Calculations.percentText(nil) == "–")
     #expect(Calculations.rateText(97_000) == "97K")
+    #expect(Calculations.rateText(999_499) == "999K")
+    #expect(Calculations.rateText(999_500) == "1.0M")
     #expect(Calculations.rateText(5_900_000) == "5.9M")
     #expect(Calculations.rateText(12_400_000) == "12M")
     #expect(Calculations.rateText(nil) == "–")

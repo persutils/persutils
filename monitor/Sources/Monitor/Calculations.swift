@@ -49,7 +49,7 @@ enum Calculations {
 
     static func rateText(_ bytes: Double?) -> String {
         guard let bytes else { return "–" }
-        if bytes < 1e6 { return "\(Int((bytes / 1e3).rounded()))K" }
+        if bytes < 999_500 { return "\(Int((bytes / 1e3).rounded()))K" }
         return String(format: bytes < 9.95e6 ? "%.1fM" : "%.0fM", bytes / 1e6)
     }
 }
