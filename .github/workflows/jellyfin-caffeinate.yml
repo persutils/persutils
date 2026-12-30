@@ -3,7 +3,7 @@ name: jellyfin-caffeinate
 on:
   push:
     branches: [main]
-    paths: [jellyfin-caffeinate/**]
+    paths: [mac/jellyfin-caffeinate/**]
 
 permissions: {}
 
@@ -24,12 +24,12 @@ jobs:
           git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
       - name: Build
-        working-directory: jellyfin-caffeinate
+        working-directory: mac/jellyfin-caffeinate
         run: |
           dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature
           dotnet build -c Release -o ../out
       - name: Release
-        working-directory: jellyfin-caffeinate
+        working-directory: mac/jellyfin-caffeinate
         run: |
           version=$(dotnet msbuild -getProperty:Version)
           tag="jellyfin-caffeinate-$version"
