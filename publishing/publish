@@ -19,7 +19,7 @@ keys=$(sed -n '/KEYS: >-/{n;s/^ *//p;}' .github/workflows/check.yml)
 ! git grep --untracked --no-exclude-standard -l -i -E -e "$keys" || stop "key or token found"
 ! git grep --untracked -n -E '/(Users|home)/[A-Za-z]' || stop "home folder path found"
 ! git grep --untracked -h -o -E '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' | grep -v -x -E 'noreply@persutils\.invalid|GH_TOKEN@github\.com' || stop "email address found"
-for build in */build.sh; do sh "$build" || stop "build failed: $build"; done
+for build in mac/*/build.sh; do sh "$build" || stop "build failed: $build"; done
 git fetch -q origin main
 [ "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)" ] || stop "main differs from GitHub"
 

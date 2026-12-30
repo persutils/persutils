@@ -33,7 +33,7 @@ jobs:
         run: |
           failed=0
           report() { echo "$1:"; echo "$2"; failed=1; }
-          feed=aired/Sources/Aired/feed.swift
+          feed=mac/aired/Sources/Aired/feed.swift
           network='URLRequest|NSURLConnection|NWConnection|NWListener|NWBrowser|NetworkConnection|CFSocket|CFStream|[Ss]ocket\(|getaddrinfo'
           network="$network|import (Network|WebKit)|AsyncImage|/curl|https?://"
           network="$network|System\.Net|HttpClient|WebSocket|TcpClient|UdpClient|WebRequest"

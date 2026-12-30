@@ -1,14 +1,11 @@
 # persutils
 
-Small macOS utilities, one folder per app, and web tools in `web/`.
-These rules cover `web/` too, except as listed in `web/AGENTS.md`.
+Mac apps in `mac/` and web tools in `web/`, one folder per app.
+These rules cover both. Each folder's `AGENTS.md` adds its own.
 
-## Platform
-- macOS 27 on Apple silicon only.
-- App builds run locally. GitHub workflows use Linux runners only.
+## Workflows
+- GitHub workflows use Linux runners only.
 - Workflows use only tools already on the runner. External actions are blocked.
-- GitHub builds and releases Jellyfin Caffeinate. Raise `Version` in its project
-  file with every change.
 
 ## Scope
 - Make one small, approved change at a time.
@@ -17,35 +14,13 @@ These rules cover `web/` too, except as listed in `web/AGENTS.md`.
 
 ## Code
 - Use the first simple solution that works.
-- No third-party dependencies.
-- Approved exception: Jellyfin Caffeinate compiles against `Jellyfin.Controller`,
-  which is not shipped.
+- No third-party dependencies, except those approved in a folder's `AGENTS.md`.
 - No network connections, including localhost, without prior approval.
-- Approved exception: Aired reads the user's feed over HTTPS, and only
-  `aired/Sources/Aired/feed.swift` may connect.
-- Apps keep keys and tokens in Keychain only, never in code, settings files,
-  logs, errors or tests.
+- Never put keys or tokens in code, settings files, logs, errors or tests.
 - Keep every file under 300 lines and agent instruction files under 200.
 - Write code that needs no comments. Comment only what cannot be made obvious.
 - Check platform behaviour against current official documentation.
-- Follow Apple's developer documentation and Human Interface Guidelines.
-- Approved exception: Monitor reads the undocumented memory pressure level
-  `kern.memorystatus_vm_pressure_level`.
-- Build, test and install Monitor with `sh monitor/build.sh`.
-- Build, test and install Aired with `sh aired/build.sh`.
-- After changing sampling or drawing in Monitor, restart it and run
-  `sh monitor/measure.sh` with the menu closed.
-
-## Visibility
-- Run nothing the user cannot see. Pause when the menu bar item is not shown
-  or the display sleeps.
-- Approved exception: Jellyfin Caffeinate runs inside Jellyfin with no icon.
-- Approved exception: Monitor may keep sampling behind the menu bar overflow
-  button, which cannot be detected.
-- Approved exception: Monitor may keep sampling while the menu bar is hidden
-  in full screen, or while the screen is locked but still on.
-- Approved exception: Aired may check its feed when the display wakes while its
-  icon is behind the menu bar overflow button, which cannot be detected.
+- Run nothing the user cannot see, except as approved in a folder's `AGENTS.md`.
 
 ## Privacy
 - No personal information in code, commits, branches or pull requests.

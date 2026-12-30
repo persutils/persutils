@@ -3,9 +3,8 @@
 DeskLamp searches the text of PDF files. It is one self-contained page, opened
 from a file in Edge or Chrome. The code goes in `web/desklamp/`.
 
-## Differences from the root rules
-- The macOS and Apple guideline rules do not apply. Follow MDN, Microsoft Edge
-  documentation, Fluent 2 and WCAG 2.2 AA.
+## Additions to the root rules
+- Follow MDN, Microsoft Edge documentation, Fluent 2 and WCAG 2.2 AA.
 - Approved exception: DeskLamp ships with PDF.js and MiniSearch, built into the
   page and pinned to exact versions.
 - Approved exception: Playwright, axe-core and TypeScript are used for testing
