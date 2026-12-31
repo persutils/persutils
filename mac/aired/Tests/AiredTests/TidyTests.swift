@@ -90,3 +90,15 @@ private func tidied(_ files: [String]) async throws -> (files: [String], moved: 
         Tidy.Row(before: "Season 02 / ferry 2x06.mkv", after: "Season 02 / Night Ferry S02E06.mkv", isStaying: false),
     ])
 }
+
+@Test func usesTheShowSavedForAName() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let chosen = Show(id: 9, name: "The Harbour Boat", originalName: "The Harbour Boat", year: "2026")
+    try FileManager.default.createDirectory(at: root.appending(path: chosen.folderName), withIntermediateDirectories: true)
+    try Data().write(to: root.appending(path: "Harbour.Boat.S01E01.mkv"))
+    var history = History()
+    history.link([Release.key("Harbour Boat")], to: chosen)
+    #expect(try await Tidy.plan(for: root).episodes.isEmpty)
+    #expect(try await Tidy.plan(for: root, history: history).episodes.count == 1)
+}
