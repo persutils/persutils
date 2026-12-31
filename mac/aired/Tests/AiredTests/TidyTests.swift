@@ -172,3 +172,39 @@ private func tidied(_ files: [String], beside others: [String] = []) async throw
     try Data().write(to: root.appending(path: "a/b/TV/Salt.Road.S01E01.mkv"))
     #expect(try await Tidy.plan(for: root.appending(path: "link/TV")).rows.map(\.before) == ["Salt.Road.S01E01.mkv"])
 }
+
+@Test func filesOnlyWhatIsStillAsShown() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let season = root.appending(path: "\(show)/Season 02")
+    try FileManager.default.createDirectory(at: season, withIntermediateDirectories: true)
+    for name in ["Night.Ferry.S02E05.mkv", "Night.Ferry.S02E06.mkv", "Night.Ferry.S02E07.mkv"] {
+        try Data(name.utf8).write(to: root.appending(path: name))
+        try age(root.appending(path: name))
+    }
+    let moves = try await Tidy.plan(for: root).episodes
+    #expect(moves.count == 3)
+    try Data("mine".utf8).write(to: season.appending(path: "Night Ferry S02E05.mkv"))
+    try Data("more".utf8).write(to: root.appending(path: "Night.Ferry.S02E06.mkv"))
+    #expect(try await Tidy.file(moves, in: root) == 1)
+    #expect(try String(contentsOf: season.appending(path: "Night Ferry S02E05.mkv"), encoding: .utf8) == "mine")
+    #expect(Library.files(in: root).filter(Video.isVideo).count == 2)
+    #expect(Library.files(in: season).map(\.lastPathComponent) == ["Night Ferry S02E05.mkv", "Night Ferry S02E07.mkv"])
+}
+
+@Test func describesFilesForTheWindow() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString)/TV", directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+    try FileManager.default.createDirectory(at: root.appending(path: show), withIntermediateDirectories: true)
+    let file = root.appending(path: "Night.Ferry.S02E05E06.mkv")
+    try Data().write(to: file)
+    try Data().write(to: root.appending(path: "Night.Ferry.S02E05.sample.mkv"))
+    try age(file)
+    let tidy = try await Tidy.plan(for: root)
+    let move = try #require(tidy.episodes.first)
+    #expect(tidy.staying.isEmpty)
+    #expect(tidy.path(move.source) == "TV › Night.Ferry.S02E05E06.mkv")
+    #expect(tidy.path(move.destination) == "TV › \(show) › Season 02 › Night Ferry S02E05-E06.mkv")
+    #expect(Tidy.title(move.destination) == "Night Ferry S2 E5–6")
+    #expect(Tidy.title(root.appending(path: "Holiday.mkv")) == "Holiday.mkv")
+}

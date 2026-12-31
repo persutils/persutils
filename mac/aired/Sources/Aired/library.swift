@@ -81,7 +81,7 @@ struct Video {
     init?(_ url: URL) {
         let name = url.deletingPathExtension().lastPathComponent
         guard Self.isVideo(url),
-              name.firstMatch(of: /(?i)\bsample\b/) == nil,
+              !Self.isSample(url),
               let release = Release(name) ?? Release(url.deletingLastPathComponent().lastPathComponent),
               let values = try? URL(filePath: url.path).resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]),
               values.isRegularFile == true, let size = values.fileSize, let changed = values.contentModificationDate
@@ -90,6 +90,10 @@ struct Video {
         self.release = release
         self.size = size
         self.changed = changed
+    }
+
+    static func isSample(_ url: URL) -> Bool {
+        url.deletingPathExtension().lastPathComponent.firstMatch(of: /(?i)\bsample\b/) != nil
     }
 
     static func isVideo(_ url: URL) -> Bool {
