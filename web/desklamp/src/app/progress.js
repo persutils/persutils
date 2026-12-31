@@ -126,7 +126,7 @@ function problemNote(m) {
 
 /** @returns {{path: string, name: string, error?: string, pages: number, empty: number}[]} */
 function problemDocuments() {
-  const now = [...notOpened.values()].map(({ path, name }) => ({ path, name, pages: 0, empty: 0, error: 'could not be opened just now; it will be tried again' }));
+  const now = [...notOpened.values()].map(({ path, name, error }) => ({ path, name, pages: 0, empty: 0, error: error ? `${error}; its earlier text is kept` : 'could not be opened just now; it will be tried again' }));
   return [...now, ...[...documents.values()].filter((m) => (m.error || m.empty) && !notOpened.has(m.path))].sort((a, b) => a.name.localeCompare(b.name));
 }
 

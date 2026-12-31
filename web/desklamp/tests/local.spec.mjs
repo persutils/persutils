@@ -83,6 +83,31 @@ test('a changed document that cannot be read keeps its text, and is read once it
   await expect(page.locator('#reading-note')).not.toContainText('could not be opened');
 });
 
+for (const [name, why, damage] of [
+  ['is cut short', 'could not be read', (s) => s.slice(0, 200)],
+  ['fails partway through its pages', 'could not be read', (s) => s.replace(' 7 0 R]', ' 99 0 R]')],
+  ['needs a password', 'password protected', (s) => s.replace('trailer\n<<', `trailer\n<< /ID [<00> <00>] /Encrypt << /Filter /Standard /V 1 /R 2 /P -4 /O <${'11'.repeat(32)}> /U <${'22'.repeat(32)}> >>`)],
+]) {
+  test(`a changed document that ${name} keeps its text, and is read once it can be`, async ({ context }) => {
+    const page = await pc(context);
+    const replacement = makePdf([['Replacement yodel text'], ['Second page about a yodel']], 'New').toString('latin1');
+    const broken = damage(replacement);
+    expect(broken).not.toBe(replacement);
+    const saved = await page.evaluate(() => window.indexData);
+    tree.files[FILE] = { b64: Buffer.from(broken, 'latin1').toString('base64'), t: 1.7e12 };
+    for (let i = 0; i < 2; i++) {
+      await check(page, tree);
+      await expect(page.locator('#problems-list')).toContainText(`${FILE}: ${why}; its earlier text is kept`);
+      await expect(await top(page, WORDS)).toHaveAttribute('data-path', FILE);
+    }
+    expect(await page.evaluate(() => window.indexData)).toEqual(saved);
+    tree.files[FILE] = { ...tree.files[FILE], b64: Buffer.from(replacement, 'latin1').toString('base64') };
+    await check(page, tree);
+    await expect(await top(page, 'yodel')).toHaveAttribute('data-path', FILE);
+    await expect(page.locator('#problems-list')).not.toContainText(FILE);
+  });
+}
+
 test('a locked file or subfolder does not stop the check, and keeps its documents', async ({ context }) => {
   const page = await pc(context);
   tree.files[FILE].fail = 'open';

@@ -108,7 +108,7 @@ const call = (type, args = {}) => new Promise((resolve, reject) => {
 /** @type {Map<string, Doc>} */ const documents = new Map();
 /** @type {Map<number, Doc>} */ const byId = new Map();
 /** @type {Map<string, Entry>} */ let files = new Map();
-/** Files the last check could not open, by path: they keep what was read before and are tried again at the next check. @type {Map<string, {path: string, name: string}>} */ const notOpened = new Map();
+/** Files the last check could not open or read, by path: they keep what was read before and are tried again at the next check. @type {Map<string, {path: string, name: string, error?: string}>} */ const notOpened = new Map();
 /** @type {Map<string, Folder>} */ let folders = new Map();
 let nextId = 1;
 let gen = 0; // bumped by Rebuild so older reading stops
