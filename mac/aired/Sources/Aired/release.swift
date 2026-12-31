@@ -17,6 +17,12 @@ struct Release: Hashable {
         numbers = number...max(number, last)
     }
 
+    static func year(_ show: String) -> String? {
+        show.replacing(/\[[^\]]*\]/, with: "")
+            .firstMatch(of: /[ ._]\(?((?:19|20)\d\d)\)?\s*$/)
+            .map { String($0.1) }
+    }
+
     static func key(_ show: String) -> String {
         show.replacing(/\[[^\]]*\]/, with: "")
             .replacing(/[ ._]\(?(?:19|20)\d\d\)?\s*$/, with: "")

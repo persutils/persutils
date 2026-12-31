@@ -4,14 +4,21 @@ import Testing
 
 private let show = "Night Ferry (2025) [tmdbid-1]"
 
-private func tidied(_ files: [String]) async throws -> (files: [String], moved: Int, staying: Int) {
+private func age(_ file: URL) throws {
+    try FileManager.default.setAttributes([.modificationDate: Date.now.addingTimeInterval(-60)], ofItemAtPath: file.path)
+}
+
+private func tidied(_ files: [String], beside others: [String] = []) async throws -> (files: [String], moved: Int, staying: Int) {
     let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     defer { try? FileManager.default.removeItem(at: root) }
-    try FileManager.default.createDirectory(at: root.appending(path: show), withIntermediateDirectories: true)
+    for folder in [show] + others {
+        try FileManager.default.createDirectory(at: root.appending(path: folder), withIntermediateDirectories: true)
+    }
     for file in files {
         let url = root.appending(path: file)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(file.utf8).write(to: url)
+        try age(url)
     }
     let tidy = try await Tidy.plan(for: root)
     let moved = await tidy.apply()
@@ -77,8 +84,10 @@ private func tidied(_ files: [String]) async throws -> (files: [String], moved: 
     try FileManager.default.createDirectory(at: season, withIntermediateDirectories: true)
     for file in ["Holiday.mkv", "Night.Ferry.S02E05.mkv", "Night.Ferry.S02E06.mkv", "Salt.Road.S01E01.mkv"] {
         try Data().write(to: root.appending(path: file))
+        try age(root.appending(path: file))
     }
     try Data().write(to: season.appending(path: "ferry 2x06.mkv"))
+    try age(season.appending(path: "ferry 2x06.mkv"))
     let tidy = try await Tidy.plan(for: root)
     #expect(tidy.question == "Tidy 2 Videos?")
     #expect(tidy.details == "You can’t undo this. 3 videos will stay in place.")
@@ -86,8 +95,8 @@ private func tidied(_ files: [String]) async throws -> (files: [String], moved: 
         Tidy.Row(before: "Holiday.mkv", after: "Stays in place: name is unclear", isStaying: true),
         Tidy.Row(before: "Night.Ferry.S02E06.mkv", after: "Stays in place: episode is already there", isStaying: true),
         Tidy.Row(before: "Salt.Road.S01E01.mkv", after: "Stays in place: no matching show folder", isStaying: true),
-        Tidy.Row(before: "Night.Ferry.S02E05.mkv", after: "Season 02 / Night Ferry S02E05.mkv", isStaying: false),
-        Tidy.Row(before: "Season 02 / ferry 2x06.mkv", after: "Season 02 / Night Ferry S02E06.mkv", isStaying: false),
+        Tidy.Row(before: "Night.Ferry.S02E05.mkv", after: "\(show) / Season 02 / Night Ferry S02E05.mkv", isStaying: false),
+        Tidy.Row(before: "\(show) / Season 02 / ferry 2x06.mkv", after: "\(show) / Season 02 / Night Ferry S02E06.mkv", isStaying: false),
     ])
 }
 
@@ -97,8 +106,69 @@ private func tidied(_ files: [String]) async throws -> (files: [String], moved: 
     let chosen = Show(id: 9, name: "The Harbour Boat", originalName: "The Harbour Boat", year: "2026")
     try FileManager.default.createDirectory(at: root.appending(path: chosen.folderName), withIntermediateDirectories: true)
     try Data().write(to: root.appending(path: "Harbour.Boat.S01E01.mkv"))
+    try age(root.appending(path: "Harbour.Boat.S01E01.mkv"))
     var history = History()
     history.link([Release.key("Harbour Boat")], to: chosen)
     #expect(try await Tidy.plan(for: root).episodes.isEmpty)
     #expect(try await Tidy.plan(for: root, history: history).episodes.count == 1)
+}
+
+@Test func keepsAShowFromAnotherYearApart() async throws {
+    let files = ["\(show)/Season 01/Night.Ferry.1998.S01E02.mkv", "Night.Ferry.1998.S01E01.mkv"]
+    #expect(try await tidied(files) == (files, 0, 2))
+    let result = try await tidied(["Night.Ferry.1998.S01E01.mkv"], beside: ["Night Ferry (1998)"])
+    #expect(result.files == ["Night Ferry (1998)/Season 01/Night Ferry S01E01.mkv"])
+}
+
+@Test func ignoresASavedShowFromAnotherYear() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    try FileManager.default.createDirectory(at: root.appending(path: show), withIntermediateDirectories: true)
+    try Data().write(to: root.appending(path: "Night.Ferry.1998.S01E01.mkv"))
+    try age(root.appending(path: "Night.Ferry.1998.S01E01.mkv"))
+    var history = History()
+    history.link(["nightferry"], to: Show(id: 1, name: "Night Ferry", originalName: "Night Ferry", year: "2025"))
+    #expect(try await Tidy.plan(for: root, history: history).episodes.isEmpty)
+}
+
+@Test func choosesNoneOfSeveralShowFolders() async throws {
+    let result = try await tidied(["Low.Tide.S01E01.mkv"], beside: ["Low Tide (2019)", "Low Tide (2024)"])
+    #expect(result == (["Low.Tide.S01E01.mkv"], 0, 1))
+}
+
+@Test func leavesFilesThatAreStillChanging() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    try FileManager.default.createDirectory(at: root.appending(path: show), withIntermediateDirectories: true)
+    let file = root.appending(path: "Night.Ferry.S02E05.mkv")
+    try Data().write(to: file)
+    #expect(try await Tidy.plan(for: root).rows == [
+        Tidy.Row(before: "Night.Ferry.S02E05.mkv", after: "Stays in place: file is still changing", isStaying: true),
+    ])
+    try age(file)
+    let tidy = try await Tidy.plan(for: root)
+    try Data("more".utf8).write(to: file)
+    #expect(tidy.episodes.count == 1)
+    #expect(await tidy.apply() == 0)
+}
+
+@Test func leavesADownloadFolderWithoutItsShow() async throws {
+    let files = ["Salt Road S01E01 1080p/Salt.Road.S01E01.1080p.mkv"]
+    #expect(try await tidied(files) == (files, 0, 1))
+}
+
+@Test func takesTheMainVideoFromADownloadFolder() async throws {
+    let folder = "Night Ferry S02E05E06 1080p"
+    let result = try await tidied(["\(folder)/a1.mkv", "\(folder)/longer name.mkv", "\(folder)/sample.mkv"])
+    #expect(result.files == ["\(show)/Season 02/Night Ferry S02E05-E06.mkv", "\(folder)/a1.mkv", "\(folder)/sample.mkv"])
+    #expect(result.moved == 1)
+}
+
+@Test func showsNamesWhenTheFolderIsReachedThroughALink() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    try FileManager.default.createDirectory(at: root.appending(path: "a/b/TV"), withIntermediateDirectories: true)
+    try FileManager.default.createSymbolicLink(at: root.appending(path: "link"), withDestinationURL: root.appending(path: "a/b"))
+    try Data().write(to: root.appending(path: "a/b/TV/Salt.Road.S01E01.mkv"))
+    #expect(try await Tidy.plan(for: root.appending(path: "link/TV")).rows.map(\.before) == ["Salt.Road.S01E01.mkv"])
 }

@@ -11,15 +11,22 @@ struct Tidy: Sendable {
         let reason: String
     }
 
+    let root: URL
     private(set) var episodes: [Move] = []
     private(set) var staying: [Stay] = []
 
     @concurrent static func plan(for shows: URL, history: History = History()) async throws -> Tidy {
         let folders = try Library.folders(in: shows)
-        var tidy = Tidy()
-        var videos = Library.files(in: shows).filter(Video.isVideo).map { ($0, nil as URL?) }
+        let files = Library.files(in: shows)
+        var tidy = Tidy(root: files.first?.deletingLastPathComponent() ?? shows)
+        var videos = files.filter(Video.isVideo).map { ($0, nil as URL?) }
         for show in folders {
-            videos += Library.files(in: show).filter(Video.isVideo).map { ($0, show) }
+            let files = Library.files(in: show).filter(Video.isVideo)
+            guard try Library.isShow(show) else {
+                videos += files.sorted { Video($0)?.size ?? 0 > Video($1)?.size ?? 0 }.map { ($0, nil) }
+                continue
+            }
+            videos += files.map { ($0, show) }
             for season in try Library.folders(in: show) {
                 guard Library.number(of: season) ?? 0 > 0 else { continue }
                 videos += Library.files(in: season)
@@ -37,6 +44,10 @@ struct Tidy: Sendable {
                 continue
             }
             if target.path.localizedCaseInsensitiveCompare(file.path) == .orderedSame { continue }
+            guard video.isFinished else {
+                tidy.staying.append(Stay(file: file, reason: "file is still changing"))
+                continue
+            }
             if tidy.holds(video, at: target) {
                 tidy.staying.append(Stay(file: file, reason: "episode is already there"))
             } else {
@@ -47,12 +58,16 @@ struct Tidy: Sendable {
     }
 
     @concurrent func apply() async -> Int {
-        episodes.count { (try? Library.move($0.source, to: $0.destination)) != nil }
+        episodes.count {
+            Video($0.source)?.isFinished == true && (try? Library.move($0.source, to: $0.destination)) != nil
+        }
     }
 
     private static func destination(of video: Video, in show: URL?, among folders: [URL], _ history: History) -> URL? {
-        let matches = Library.matches(for: [Release.key(video.release.show)], in: folders, history)
+        let name = video.release.show
+        let matches = Library.matches(for: name, in: folders, history)
         guard matches.count < 2, let folder = matches.first ?? show, show == nil || show == folder,
+              Library.isSameYear(name, folder),
               let season = try? Library.season(video.release.season, in: folder)
         else { return nil }
         return season.appending(path: Library.name(video, in: folder))
@@ -76,8 +91,8 @@ extension Tidy {
     }
 
     var rows: [Row] {
-        staying.map { Row(before: Self.name($0.file), after: "Stays in place: \($0.reason)", isStaying: true) }
-            + episodes.map { Row(before: Self.name($0.source), after: Self.name($0.destination), isStaying: false) }
+        staying.map { Row(before: name($0.file), after: "Stays in place: \($0.reason)", isStaying: true) }
+            + episodes.map { Row(before: name($0.source), after: name($0.destination), isStaying: false) }
     }
 
     var question: String {
@@ -94,9 +109,7 @@ extension Tidy {
         episodes == 1 ? "1 Video" : "\(episodes) Videos"
     }
 
-    private static func name(_ file: URL) -> String {
-        let folder = file.deletingLastPathComponent()
-        let season = Library.number(of: folder) == nil ? "" : folder.lastPathComponent + " / "
-        return season + file.lastPathComponent
+    private func name(_ file: URL) -> String {
+        file.pathComponents.dropFirst(root.pathComponents.count).joined(separator: " / ")
     }
 }
