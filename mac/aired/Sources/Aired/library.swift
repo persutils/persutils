@@ -3,14 +3,14 @@ import Foundation
 enum Library {
     static func matches(for show: String, in folders: [URL], _ history: History) -> [URL] {
         let key = Release.key(show)
-        let folders = folders.filter { isSameYear(show, $0) }
+        let folders = folders.filter { isSameYear(show, $0.lastPathComponent) }
         if let id = history.showID(for: [key]), let folder = folders.first(where: { holds($0, id) }) { return [folder] }
         return folders.filter { Release.key($0.lastPathComponent) == key }
     }
 
-    static func isSameYear(_ show: String, _ folder: URL) -> Bool {
-        guard let year = Release.year(show), let folderYear = Release.year(folder.lastPathComponent) else { return true }
-        return year == folderYear
+    static func isSameYear(_ show: String, _ other: String) -> Bool {
+        guard let year = Release.year(show), let otherYear = Release.year(other) else { return true }
+        return year == otherYear
     }
 
     static func isShow(_ folder: URL) throws -> Bool {

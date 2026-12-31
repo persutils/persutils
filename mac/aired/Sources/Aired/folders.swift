@@ -11,7 +11,7 @@ enum Folders {
     }
 
     static var status: String {
-        guard UserDefaults.standard.data(forKey: "shows") != nil else { return "Needed to tidy episodes" }
+        guard UserDefaults.standard.data(forKey: "shows") != nil else { return "Needed to find the episodes you have" }
         guard let shows, canRead(shows) else { return "TV folder can’t be read" }
         return shows.lastPathComponent
     }

@@ -6,6 +6,7 @@ import ServiceManagement
     private let menu = NSMenu()
     private var episodes: [Episode]?
     private var history = History.saved()
+    private var owned: Owned?
     private var status = "Not checked yet"
     private var lastCheck: Date?
     private var isCheckWanted = true
@@ -36,6 +37,7 @@ import ServiceManagement
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         showMenu()
+        Task { await readLibrary() }
     }
 
     @objc private func displayWoke() {
@@ -75,6 +77,7 @@ import ServiceManagement
         Task {
             do throws(FeedError) {
                 let latest = try await Feed.episodes()
+                await readLibrary()
                 episodes = latest
                 history.update(for: latest)
                 history.save()
@@ -85,6 +88,14 @@ import ServiceManagement
             isChecking = false
             showMenu()
         }
+    }
+
+    private func readLibrary() async {
+        var latest: Owned?
+        if let shows = Folders.shows { latest = try? await Owned.read(shows) }
+        guard latest != owned else { return }
+        owned = latest
+        showMenu()
     }
 
     @objc private func openEpisode(_ row: NSMenuItem) {
@@ -119,6 +130,7 @@ import ServiceManagement
             return showAlert("The TV Folder Wasn’t Saved", error.localizedDescription)
         }
         showMenu()
+        Task { await readLibrary() }
     }
 
     @objc private func tidyShows() {
@@ -131,6 +143,7 @@ import ServiceManagement
                 guard await tidy.isConfirmed() else { return }
                 let moved = await tidy.apply()
                 tidyStatus = "Tidied \(moved) of \(Tidy.count(tidy.episodes.count))"
+                await readLibrary()
             } catch {
                 showAlert("The TV Folder Can’t Be Read", error.localizedDescription)
             }
@@ -160,18 +173,13 @@ import ServiceManagement
     }
 
     private func showMenu() {
-        let new = (episodes ?? []).filter(history.isNew)
-        let earlier = (episodes ?? []).filter { !history.isNew($0) }
+        let available = (episodes ?? []).filter { owned?.holds($0, history) != true }
+        let hasNew = available.contains(where: history.isNew)
         item.button?.image = NSImage(
-            systemSymbolName: new.isEmpty ? "tv" : "tv.fill",
-            accessibilityDescription: new.isEmpty ? "Aired" : "Aired, new episodes")
+            systemSymbolName: hasNew ? "tv.fill" : "tv",
+            accessibilityDescription: hasNew ? "Aired, new episodes" : "Aired")
         menu.removeAllItems()
-        if episodes != nil, new.isEmpty {
-            menu.addItem(withTitle: "No New Episodes", action: nil, keyEquivalent: "")
-            menu.addItem(.separator())
-        }
-        addRows(new, under: "Download New")
-        addRows(earlier, under: "Download Earlier")
+        addRows(available)
         let checkNow = menu.addItem(withTitle: "Check Now", action: #selector(check), keyEquivalent: "")
         checkNow.target = self
         checkNow.subtitle = status
@@ -192,16 +200,25 @@ import ServiceManagement
         menu.addItem(withTitle: "Quit Aired", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
-    private func addRows(_ episodes: [Episode], under heading: String) {
-        guard !episodes.isEmpty else { return }
-        menu.addItem(.sectionHeader(title: heading))
-        for episode in episodes {
+    private func addRows(_ available: [Episode]) {
+        guard !available.isEmpty else { return }
+        menu.addItem(.sectionHeader(title: "Available"))
+        if owned == nil {
+            let warning = menu.addItem(withTitle: "Library Not Checked", action: nil, keyEquivalent: "")
+            warning.subtitle = "May include episodes you have"
+        }
+        for episode in available {
             let row = menu.addItem(withTitle: episode.title, action: #selector(openEpisode), keyEquivalent: "")
             row.target = self
             row.representedObject = episode
-            row.subtitle = episode.details + (history.isOpened(episode) ? " · Opened" : "")
+            row.subtitle = episode.details + note(on: episode)
         }
         menu.addItem(.separator())
+    }
+
+    private func note(on episode: Episode) -> String {
+        if history.isOpened(episode) { return " · Opened" }
+        return owned?.isNewShow(episode, history) == true ? " · New show" : ""
     }
 }
 

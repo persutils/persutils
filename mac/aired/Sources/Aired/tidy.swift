@@ -67,7 +67,7 @@ struct Tidy: Sendable {
         let name = video.release.show
         let matches = Library.matches(for: name, in: folders, history)
         guard matches.count < 2, let folder = matches.first ?? show, show == nil || show == folder,
-              Library.isSameYear(name, folder),
+              Library.isSameYear(name, folder.lastPathComponent),
               let season = try? Library.season(video.release.season, in: folder)
         else { return nil }
         return season.appending(path: Library.name(video, in: folder))

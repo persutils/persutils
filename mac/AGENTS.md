@@ -29,9 +29,9 @@ Small macOS utilities. Run the commands below from the repository root.
 - Approved exception: it searches TMDB over HTTPS for a show that has no folder,
   sending only the show's name and the key, and only
   `mac/aired/Sources/Aired/tmdb.swift` may connect to it.
-- Approved exception: it may check its feed when the display wakes or the user
-  switches back while its icon is behind the menu bar overflow button, which
-  cannot be detected.
+- Approved exception: it may check its feed and TV folder when the display wakes
+  or the user switches back while its icon is behind the menu bar overflow
+  button, which cannot be detected.
 - Rename or move videos only after the user approves a list of each one before
   and after.
 

@@ -7,7 +7,7 @@ struct Episode: Hashable, Sendable {
     let quality: String?
     let released: Date
     let magnet: URL
-    let showKeys: Set<String>
+    let showNames: Set<String>
 
     var title: String { "\(show) S\(season) E\(number)" }
 
@@ -30,7 +30,7 @@ struct Episode: Hashable, Sendable {
         self.magnet = magnet
         let torrent = URLComponents(url: magnet, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "dn" }?.value
         let torrentShow = torrent.flatMap { Release($0.replacing("+", with: " "))?.show }
-        showKeys = Set([show, release.show, torrentShow].compactMap { $0.map(Release.key) })
+        showNames = Set([show, release.show, torrentShow].compactMap { $0 })
     }
 
     static func newestFirst(_ episodes: [Episode]) -> [Episode] {
