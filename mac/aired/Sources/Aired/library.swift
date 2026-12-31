@@ -1,9 +1,20 @@
 import Foundation
 
 enum Library {
-    static func matches(for keys: Set<String>, in folders: [URL], _ history: History) -> [URL] {
-        if let id = history.showID(for: keys), let folder = folders.first(where: { holds($0, id) }) { return [folder] }
-        return folders.filter { keys.contains(Release.key($0.lastPathComponent)) }
+    static func matches(for show: String, in folders: [URL], _ history: History) -> [URL] {
+        let key = Release.key(show)
+        let folders = folders.filter { isSameYear(show, $0) }
+        if let id = history.showID(for: [key]), let folder = folders.first(where: { holds($0, id) }) { return [folder] }
+        return folders.filter { Release.key($0.lastPathComponent) == key }
+    }
+
+    static func isSameYear(_ show: String, _ folder: URL) -> Bool {
+        guard let year = Release.year(show), let folderYear = Release.year(folder.lastPathComponent) else { return true }
+        return year == folderYear
+    }
+
+    static func isShow(_ folder: URL) throws -> Bool {
+        try folder.lastPathComponent.contains("[tmdbid-") || folders(in: folder).contains { number(of: $0) != nil }
     }
 
     private static func holds(_ folder: URL, _ id: Int) -> Bool {
@@ -62,16 +73,23 @@ enum Library {
 struct Video {
     let url: URL
     let release: Release
+    let size: Int
+    let changed: Date
+
+    var isFinished: Bool { changed.timeIntervalSinceNow < -10 }
 
     init?(_ url: URL) {
         let name = url.deletingPathExtension().lastPathComponent
         guard Self.isVideo(url),
               name.firstMatch(of: /(?i)\bsample\b/) == nil,
               let release = Release(name) ?? Release(url.deletingLastPathComponent().lastPathComponent),
-              (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+              let values = try? URL(filePath: url.path).resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]),
+              values.isRegularFile == true, let size = values.fileSize, let changed = values.contentModificationDate
         else { return nil }
         self.url = url
         self.release = release
+        self.size = size
+        self.changed = changed
     }
 
     static func isVideo(_ url: URL) -> Bool {
