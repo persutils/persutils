@@ -5,6 +5,7 @@ struct History: Codable, Equatable {
     private var firstChecked: Date?
     private var opened: Set<String> = []
     private var showIDs: [String: Int]?
+    private var seen: Seen?
 
     static func saved(in settings: UserDefaults = .standard) -> History {
         settings.data(forKey: "history").flatMap { try? JSONDecoder().decode(History.self, from: $0) } ?? History()
@@ -33,6 +34,25 @@ struct History: Codable, Equatable {
         opened.formIntersection(episodes.map(Self.code))
     }
 
+    func hasSeen(_ episode: Episode) -> Bool {
+        seen?.holds(episode, id: showID(of: episode)) == true
+    }
+
+    mutating func remember(_ owned: Seen) {
+        var all = seen ?? Seen()
+        all.add(owned)
+        seen = all
+    }
+
+    mutating func forget(_ episode: Episode) {
+        let id = showID(of: episode)
+        seen?.remove(episode, id: id)
+    }
+
+    private func showID(of episode: Episode) -> Int? {
+        showID(for: Set(episode.showNames.map(Release.key)))
+    }
+
     func showID(for keys: Set<String>) -> Int? {
         keys.lazy.compactMap { showIDs?[Self.code($0)] }.first
     }
@@ -45,7 +65,7 @@ struct History: Codable, Equatable {
         code(episode.title.lowercased())
     }
 
-    private static func code(_ text: String) -> String {
+    static func code(_ text: String) -> String {
         SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 }

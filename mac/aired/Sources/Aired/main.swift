@@ -95,6 +95,17 @@ import ServiceManagement
         if let shows = Folders.shows { latest = try? await Owned.read(shows) }
         guard latest != owned else { return }
         owned = latest
+        if let latest {
+            history.remember(latest.seen)
+            history.save()
+        }
+        showMenu()
+    }
+
+    @objc private func showAgain(_ row: NSMenuItem) {
+        guard let episode = row.representedObject as? Episode else { return }
+        history.forget(episode)
+        history.save()
         showMenu()
     }
 
@@ -173,7 +184,8 @@ import ServiceManagement
     }
 
     private func showMenu() {
-        let available = (episodes ?? []).filter { owned?.holds($0, history) != true }
+        let missing = (episodes ?? []).filter { owned?.holds($0, history) != true }
+        let available = missing.filter { !history.hasSeen($0) }
         let hasNew = available.contains(where: history.isNew)
         item.button?.image = NSImage(
             systemSymbolName: hasNew ? "tv.fill" : "tv",
@@ -184,6 +196,7 @@ import ServiceManagement
         checkNow.target = self
         checkNow.subtitle = status
         menu.addItem(withTitle: "Open Feed Website", action: #selector(Website.open), keyEquivalent: "").target = website
+        addHidden(owned == nil ? [] : missing.filter(history.hasSeen))
         menu.addItem(.separator())
         let choose = menu.addItem(withTitle: "Choose TV Folder…", action: #selector(chooseShows), keyEquivalent: "")
         choose.target = self
@@ -214,6 +227,19 @@ import ServiceManagement
             row.subtitle = episode.details + note(on: episode)
         }
         menu.addItem(.separator())
+    }
+
+    private func addHidden(_ hidden: [Episode]) {
+        guard !hidden.isEmpty else { return }
+        let list = NSMenu()
+        for episode in hidden {
+            let row = list.addItem(withTitle: episode.title, action: #selector(showAgain), keyEquivalent: "")
+            row.target = self
+            row.representedObject = episode
+        }
+        let parent = menu.addItem(withTitle: "Show Again", action: nil, keyEquivalent: "")
+        parent.subtitle = "Episodes no longer in your TV folder"
+        parent.submenu = list
     }
 
     private func note(on episode: Episode) -> String {

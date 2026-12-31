@@ -3,6 +3,7 @@ import Foundation
 struct Owned: Equatable, Sendable {
     private var shows: [URL: [Release]] = [:]
     private var unfiled: [Release] = []
+    private(set) var seen = Seen()
 
     @concurrent static func read(_ folder: URL) async throws -> Owned {
         var owned = Owned()
@@ -14,6 +15,10 @@ struct Owned: Equatable, Sendable {
             } else {
                 owned.unfiled += try releases(in: show)
             }
+        }
+        for release in owned.unfiled { owned.seen.add(release, of: release.show) }
+        for (show, releases) in owned.shows {
+            for release in releases { owned.seen.add(release, of: show.lastPathComponent) }
         }
         return owned
     }
