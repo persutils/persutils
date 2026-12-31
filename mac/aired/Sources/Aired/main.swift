@@ -14,6 +14,8 @@ import ServiceManagement
     private var isChecking = false
     private var isTidying = false
     private let website = Website()
+    private let review = Review()
+    private lazy var reviewWindow = ReviewWindow(review)
     private var tidyStatus = ""
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -21,6 +23,7 @@ import ServiceManagement
         item.isVisible = true
         item.menu = menu
         menu.delegate = self
+        NSApp.mainMenu = ReviewWindow.shortcuts
         showMenu()
         NotificationCenter.default.addObserver(
             self, selector: #selector(screenChanged),
@@ -93,7 +96,8 @@ import ServiceManagement
     private func readLibrary() async {
         var latest: Owned?
         if let shows = Folders.shows { latest = try? await Owned.read(shows) }
-        guard latest != owned else { return }
+        let hasNewFiles = await review.reload()
+        guard latest != owned || hasNewFiles else { return }
         owned = latest
         if let latest {
             history.remember(latest.seen)
@@ -120,6 +124,10 @@ import ServiceManagement
         history.markOpened(episode)
         history.save()
         showMenu()
+    }
+
+    @objc private func reviewFiles() {
+        reviewWindow.show()
     }
 
     @objc private func showAbout() {
@@ -192,6 +200,12 @@ import ServiceManagement
             accessibilityDescription: hasNew ? "Aired, new episodes" : "Aired")
         menu.removeAllItems()
         addRows(available)
+        if review.count > 0 {
+            menu.addItem(.sectionHeader(title: "Needs Attention"))
+            let title = review.count == 1 ? "Review 1 File…" : "Review \(review.count) Files…"
+            menu.addItem(withTitle: title, action: #selector(reviewFiles), keyEquivalent: "").target = self
+            menu.addItem(.separator())
+        }
         let checkNow = menu.addItem(withTitle: "Check Now", action: #selector(check), keyEquivalent: "")
         checkNow.target = self
         checkNow.subtitle = status
