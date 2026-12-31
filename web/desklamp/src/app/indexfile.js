@@ -77,7 +77,8 @@ async function push() {
   if (!indexFile || !(await granted(/** @type {any} */ (indexFile), 'readwrite'))) return;
   // A newer copy from another PC wins; whatever differs in the documents folders is then read again.
   // A file that could not be loaded is left as it is, since saving over it would lose what other PCs put in it.
-  if (fileState.at) {
+  const empty = await indexFile.getFile().then((f) => !f.size, () => false);
+  if (fileState.at || !empty) {
     const r = await pullIndex();
     if (r === 'loaded') connect();
     if (r !== 'same') return;

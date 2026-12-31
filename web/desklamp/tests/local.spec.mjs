@@ -123,6 +123,37 @@ test('an index file that could not be opened is never saved over', async ({ brow
   await expect((await top(b, WORDS)).locator('h2')).toHaveText('Shared name');
 });
 
+test('an index another PC put in place after a failed first save is never saved over', async ({ browser }) => {
+  const a = await pc(await browser.newContext());
+  await correct(a, WORDS, 'Shared name');
+  await a.waitForTimeout(500);
+  const shared = await a.evaluate(() => window.indexData);
+  const unreadable = { ...shared, b64: shared.b64.slice(0, 400) };
+  const b = await open(await browser.newContext());
+  await b.evaluate(() => {
+    const pick = window.showSaveFilePicker;
+    window.showSaveFilePicker = async (o) => {
+      const f = await pick(o), write = f.createWritable;
+      f.createWritable = async () => { f.createWritable = write; throw new DOMException('locked', 'NoModificationAllowedError'); };
+      return f;
+    };
+  });
+  await b.locator('#pick').click();
+  await settled(b);
+  await b.locator('#setup-save').click();
+  await expect(b.locator('#file-status')).toHaveAttribute('title', /could not be saved/);
+  await b.evaluate((d) => window.setIndexFile(d), unreadable);
+  await correct(b, 'cooler', 'Penguin cooler');
+  await b.waitForTimeout(800);
+  expect(await b.evaluate(() => window.indexData)).toEqual(unreadable);
+  await expect(b.locator('#file-status')).toHaveAttribute('title', /could not be loaded/);
+  await b.evaluate((d) => window.setIndexFile(d), shared);
+  await correct(b, 'cooler', 'Walrus cooler');
+  await expect((await top(b, WORDS)).locator('h2')).toHaveText('Shared name');
+  await expect((await top(b, 'walrus')).locator('h2')).toHaveText('Walrus cooler');
+  await expect(b.locator('#file-status')).toContainText('Index synced');
+});
+
 test('corrections made on two PCs before either is saved are both kept', async ({ browser }) => {
   const a = await pc(await browser.newContext());
   const b = await open(await browser.newContext(), await a.evaluate(() => window.indexData));
