@@ -23,7 +23,7 @@ async function sync(entries, ids = sourceIds(), skipped = []) {
   endWait('update');
   const todo = entries.filter((e) => {
     const m = documents.get(e.path);
-    return !e.locked && (!m || m.size !== e.size || m.modified !== e.modified);
+    return !e.locked && (!m || rereads.has(e.path) || m.size !== e.size || m.modified !== e.modified);
   }).sort((a, b) => a.size - b.size);
   if (g !== gen) return found;
   // A large first read may download many online-only files, so it waits for a go-ahead.
