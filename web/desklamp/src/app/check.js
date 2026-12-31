@@ -11,7 +11,6 @@ async function sync(entries, ids = sourceIds(), skipped = []) {
   for (const path of notOpened.keys()) if (ids.includes(sourceOf(path))) notOpened.delete(path);
   for (const e of entries) { files.set(e.path, e); if (e.locked) notOpened.set(e.path, e); }
   schedulePreview();
-  let changed = false;
   trail(`checking ${entries.length} files in ${ids.length} documents folder(s)`);
   const gone = [...documents.values()].filter((m) => ids.includes(sourceOf(m.path)) && !files.has(m.path) && !skipped.some((p) => m.path.startsWith(p)));
   for (const [i, m] of gone.entries()) {
@@ -19,7 +18,6 @@ async function sync(entries, ids = sourceIds(), skipped = []) {
     await call('remove', { document: m });
     documents.delete(m.path);
     byId.delete(m.id);
-    changed = true;
     found.removed++;
   }
   endWait('update');
@@ -42,7 +40,7 @@ async function sync(entries, ids = sourceIds(), skipped = []) {
   const known = new Set(documents.keys());
   await readAll(todo, g);
   for (const e of todo) if (!notOpened.has(e.path)) found[known.has(e.path) ? 'changed' : 'added']++;
-  if (g === gen && (changed || todo.length)) pushIndex();
+  if (g === gen && (found.added || found.changed || found.removed)) pushIndex();
   return found;
 }
 

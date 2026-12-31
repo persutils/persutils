@@ -46,7 +46,7 @@ async function readOne(e, w, g) {
   const bare = [];
   let task = null;
   /** @type {ArrayBuffer} */ let data;
-  // A file that can't be opened now (online only while offline, or locked) keeps what was read before. Nothing is
+  // A file that can't be opened now (online only while offline, or locked) or is damaged keeps what was read before. Nothing is
   // recorded for this version of it, so the next check tries again.
   try { data = await (await e.file()).arrayBuffer(); } catch { if (g === gen) notOpened.set(e.path, e); return; }
   notOpened.delete(e.path);
@@ -82,6 +82,7 @@ async function readOne(e, w, g) {
     task?.destroy();
   }
   if (g !== gen) return;
+  if (m.error && old?.pages) { notOpened.set(e.path, { path: e.path, name: e.name, error: m.error }); return; }
   m.pages = pages.length;
   if (!m.sections?.length) { delete m.sections; delete m.detected; }
   // Trust printed page numbers only when most pages show them with the same total.
