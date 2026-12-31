@@ -49,14 +49,3 @@ addEventListener('keydown', (e) => {
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (settingsOpen()) showSettings(false); $('q').focus(); $('q').select(); }
   else if ((e.ctrlKey || e.metaKey) && e.key === ',') { e.preventDefault(); showSettings(!settingsOpen()); }
 });
-
-async function resetAll() {
-  gen++;
-  reading = null;
-  await call('reset');
-  documents.clear();
-  byId.clear();
-  nextId = 1;
-  res = null;
-  render();
-}

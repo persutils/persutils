@@ -122,6 +122,47 @@ test('a locked file or subfolder does not stop the check, and keeps its document
   await expect(page.locator('#problems-list')).toContainText(`${FILE}: could not be opened just now`);
 });
 
+async function rebuild(page) {
+  if (await page.locator('#settings').isHidden()) await page.locator('#settings-open').click();
+  await page.locator('#rebuild').click();
+  await page.locator('#rebuild').click();
+}
+
+test('Rebuild keeps documents that cannot be read, also for other PCs, and drops deleted ones', async ({ browser }) => {
+  const page = await pc(await browser.newContext());
+  const saved = await page.evaluate(() => window.indexData.t);
+  tree.files[FILE].fail = 'read';
+  tree.dirs.sub.fail = true;
+  delete tree.files['Shelf Bracket.pdf'];
+  await page.evaluate((t) => window.setTree(t), tree);
+  await rebuild(page);
+  await expect.poll(() => page.evaluate(() => window.indexData.t)).toBeGreaterThan(saved);
+  const other = await open(await browser.newContext(), await page.evaluate(() => window.indexData));
+  await other.locator('#setup-open').click();
+  await expect(other.locator('#setup-file-text')).toContainText('documents loaded');
+  await other.locator('#pick').click();
+  for (const p of [page, other]) {
+    await expect(await top(p, WORDS)).toHaveAttribute('data-path', FILE);
+    await expect(await top(p, 'cable layout')).toHaveAttribute('data-path', 'sub/Cable Layout.pdf');
+    await top(p, 'shelf bracket');
+    await expect(p.locator('.group[data-path="Shelf Bracket.pdf"]')).toHaveCount(0);
+  }
+  delete tree.files[FILE].fail;
+  await check(page, tree);
+  await expect(page.locator('#reading-note')).toContainText('1 changed');
+  await check(page, tree);
+  await expect(page.locator('#reading-note')).not.toContainText('changed');
+});
+
+test('Rebuild without access to the documents folder keeps the index', async ({ context }) => {
+  const page = await pc(context);
+  await page.reload();
+  await settled(page);
+  await rebuild(page);
+  await expect(page.locator('#reading-note')).toContainText('Allow access to a documents folder first');
+  await expect(await top(page, WORDS)).toHaveAttribute('data-path', FILE);
+});
+
 test('an index file that could not be opened is never saved over', async ({ browser }) => {
   const a = await pc(await browser.newContext());
   await correct(a, WORDS, 'Shared name');

@@ -109,4 +109,5 @@ async function readOne(e, w, g) {
   const kept = stripRepeats(pages);
   await call('add', { document: m, pages: kept });
   remember(m);
+  rereads.delete(e.path);
 }

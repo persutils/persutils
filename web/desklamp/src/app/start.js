@@ -46,10 +46,11 @@ $('pick').onclick = $('add-folder').onclick = () => picked(async () => {
   setupStatus('');
 }, (text) => { setupStatus(text); sourcesNote(text); });
 $('reconnect').onclick = askNext;
+const NO_ACCESS = 'Allow access to a documents folder first (see Sources below).';
 $('reindex').onclick = async () => {
   trail('reindex');
   if (reading) return;
-  if (!(await connect())) $('reading-note').textContent = 'Allow access to a documents folder first (see Sources below).';
+  if (!(await connect())) $('reading-note').textContent = NO_ACCESS;
 };
 $('rebuild').onclick = async () => {
   const b = $('rebuild');
@@ -64,10 +65,12 @@ $('rebuild').onclick = async () => {
   b.textContent = 'Rebuild';
   trail('rebuild');
   const entries = [...files.values()];
-  setWait('reset', 'Clearing the index…');
-  try { await resetAll(); } finally { endWait('reset'); }
+  gen++;
+  reading = null;
+  for (const path of documents.keys()) rereads.add(path);
   if (await connect()) return;
   if (entries.length) sync(entries, [...new Set(entries.map((e) => sourceOf(e.path)))]);
+  else if (documents.size) $('reading-note').textContent = NO_ACCESS;
   else { $('setup').hidden = false; showSettings(false); }
 };
 addEventListener('resize', schedulePreview);
