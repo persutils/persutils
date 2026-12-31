@@ -1,0 +1,54 @@
+import Foundation
+
+struct Owned: Equatable, Sendable {
+    private var shows: [URL: [Release]] = [:]
+    private var unfiled: [Release] = []
+
+    @concurrent static func read(_ folder: URL) async throws -> Owned {
+        var owned = Owned()
+        owned.unfiled = try releases(in: folder)
+        for show in try Library.folders(in: folder) {
+            if try Library.isShow(show) {
+                let seasons = try Library.folders(in: show).filter { Library.number(of: $0) != nil }
+                owned.shows[show] = try ([show] + seasons).flatMap(releases)
+            } else {
+                owned.unfiled += try releases(in: show)
+            }
+        }
+        return owned
+    }
+
+    func holds(_ episode: Episode, _ history: History) -> Bool {
+        let folders = folders(for: episode, history)
+        if !folders.isEmpty, folders.allSatisfy({ shows[$0, default: []].contains(where: episode.isPart) }) { return true }
+        return unfiled.contains { episode.isPart(of: $0) && episode.mayBelong(to: $0.show) }
+    }
+
+    func isNewShow(_ episode: Episode, _ history: History) -> Bool {
+        folders(for: episode, history).isEmpty
+    }
+
+    private func folders(for episode: Episode, _ history: History) -> Set<URL> {
+        let folders = shows.keys.filter { folder in
+            episode.showNames.allSatisfy { Library.isSameYear($0, folder.lastPathComponent) }
+        }
+        return Set(episode.showNames.flatMap { Library.matches(for: $0, in: folders, history) })
+    }
+
+    private static func releases(in folder: URL) throws -> [Release] {
+        try FileManager.default
+            .contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+            .filter(Video.isVideo)
+            .compactMap { Video($0)?.release ?? Release("\(folder.lastPathComponent) \($0.lastPathComponent)") }
+    }
+}
+
+extension Episode {
+    func isPart(of release: Release) -> Bool {
+        release.season == season && release.numbers.contains(number)
+    }
+
+    func mayBelong(to show: String) -> Bool {
+        showNames.map(Release.key).contains(Release.key(show)) && showNames.allSatisfy { Library.isSameYear($0, show) }
+    }
+}
