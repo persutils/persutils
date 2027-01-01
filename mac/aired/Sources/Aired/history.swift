@@ -7,6 +7,7 @@ struct History: Codable, Equatable {
     private var showIDs: [String: Int]?
     private var choices: [String: String]?
     private var seen: Seen?
+    private var followed: Followed?
 
     static func saved(in settings: UserDefaults = .standard) -> History {
         settings.data(forKey: "history").flatMap { try? JSONDecoder().decode(History.self, from: $0) } ?? History()
@@ -33,6 +34,20 @@ struct History: Codable, Equatable {
         firstChecked = firstChecked ?? date
         guard isComplete, !episodes.isEmpty else { return }
         opened.formIntersection(episodes.map(Self.code))
+    }
+
+    func isFollowing(_ episode: Episode) -> Bool {
+        followed?.holds(episode) == true
+    }
+
+    mutating func follow(_ episode: Episode) {
+        var all = followed ?? Followed()
+        all.add(episode)
+        followed = all
+    }
+
+    mutating func stopFollowing(_ episode: Episode) {
+        followed?.remove(episode)
     }
 
     func hasSeen(_ episode: Episode) -> Bool {

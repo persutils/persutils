@@ -47,8 +47,11 @@ struct Episode: Hashable, Sendable {
     }
 
     func isSame(as other: Episode) -> Bool {
-        season == other.season && number == other.number
-            && !Set(showNames.map(Release.key)).isDisjoint(with: other.showNames.map(Release.key))
+        season == other.season && number == other.number && isSameShow(as: other)
+    }
+
+    func isSameShow(as other: Episode) -> Bool {
+        !Set(showNames.map(Release.key)).isDisjoint(with: other.showNames.map(Release.key))
             && showNames.allSatisfy { name in other.showNames.allSatisfy { Library.isSameYear(name, $0) } }
     }
 

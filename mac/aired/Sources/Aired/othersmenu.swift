@@ -11,4 +11,20 @@ import AppKit
         item.submenu = list
         return item
     }
+
+    static func choices(
+        _ title: String, _ subtitle: String, _ episodes: [Episode], named name: KeyPath<Episode, String>,
+        action: Selector, target: AnyObject
+    ) -> NSMenuItem {
+        let list = NSMenu()
+        for episode in episodes {
+            let row = list.addItem(withTitle: episode[keyPath: name], action: action, keyEquivalent: "")
+            row.target = target
+            row.representedObject = episode
+        }
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.subtitle = subtitle
+        item.submenu = list
+        return item
+    }
 }

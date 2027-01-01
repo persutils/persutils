@@ -1,5 +1,4 @@
 import AppKit
-import ServiceManagement
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -14,6 +13,7 @@ import ServiceManagement
     private var isChecking = false
     private var isMenuOpen = false
     private let website = Website()
+    private let login = Login()
     private let review = Review()
     private var history: History {
         get { review.history }
@@ -144,6 +144,13 @@ import ServiceManagement
         showMenu()
     }
 
+    @objc private func stopFollowing(_ row: NSMenuItem) {
+        guard let episode = row.representedObject as? Episode else { return }
+        history.stopFollowing(episode)
+        history.save()
+        showMenu()
+    }
+
     @objc private func openEpisode(_ row: NSMenuItem) {
         guard let episode = row.representedObject as? Episode else { return }
         guard NSWorkspace.shared.urlForApplication(toOpen: episode.magnet) != nil else {
@@ -153,6 +160,7 @@ import ServiceManagement
             return showAlert("The Torrent App Didn’t Open", "Open it yourself, then choose the episode again.")
         }
         history.markOpened(episode)
+        if others.unlisted(in: episodes ?? []).contains(where: episode.isSame) { history.follow(episode) }
         history.save()
         showMenu()
     }
@@ -183,20 +191,6 @@ import ServiceManagement
         Task { await readLibrary() }
     }
 
-    @objc private func toggleLogin() {
-        let service = SMAppService.mainApp
-        do {
-            if service.status == .enabled {
-                try service.unregister()
-            } else {
-                try service.register()
-            }
-        } catch {
-            guard service.status == .requiresApproval else { return showAlert("Open at Login Didn’t Change", error.localizedDescription) }
-        }
-        if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
-    }
-
     private func showAlert(_ title: String, _ advice: String) {
         let alert = NSAlert()
         alert.messageText = title
@@ -208,7 +202,10 @@ import ServiceManagement
     private func showMenu() {
         let missing = notOwned(episodes ?? [])
         let missingOthers = notOwned(others.unlisted(in: episodes ?? []))
-        let available = missing.filter { !history.hasSeen($0) }
+        let available = (missing + missingOthers.filter(history.isFollowing))
+            .filter { !history.hasSeen($0) }
+            .sorted { $0.released > $1.released }
+        let unfollowed = missingOthers.filter { !history.hasSeen($0) && !history.isFollowing($0) }
         let hasNew = available.contains(where: history.isNew)
         item.button?.image = NSImage(
             systemSymbolName: hasNew ? "tv.fill" : "tv",
@@ -223,21 +220,30 @@ import ServiceManagement
             menu.addItem(.separator())
         }
         if !others.isEmpty {
-            menu.addItem(OthersMenu.item(for: others, listing: missingOthers.filter { !history.hasSeen($0) }, row: row))
+            menu.addItem(OthersMenu.item(for: others, listing: unfollowed, row: row))
+            let followed = others.followed(in: history)
+            if !followed.isEmpty {
+                menu.addItem(OthersMenu.choices(
+                    "Stop Following", "Shows you downloaded from other feeds", followed, named: \.show,
+                    action: #selector(stopFollowing), target: self))
+            }
             menu.addItem(.separator())
         }
         let checkNow = menu.addItem(withTitle: "Check Now", action: #selector(check), keyEquivalent: "")
         checkNow.target = self
         checkNow.subtitle = status
         menu.addItem(withTitle: "Open Feed Website", action: #selector(Website.open), keyEquivalent: "").target = website
-        addHidden(owned == nil ? [] : (missing + missingOthers).filter(history.hasSeen))
+        let hidden = owned == nil ? [] : (missing + missingOthers).filter(history.hasSeen)
+        if !hidden.isEmpty {
+            menu.addItem(OthersMenu.choices(
+                "Show Again", "Episodes no longer in your TV folder", hidden, named: \.title,
+                action: #selector(showAgain), target: self))
+        }
         menu.addItem(.separator())
         let choose = menu.addItem(withTitle: "Choose TV Folder…", action: #selector(chooseShows), keyEquivalent: "")
         choose.target = self
         choose.subtitle = Folders.status
-        let login = menu.addItem(withTitle: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
-        login.target = self
-        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        menu.addItem(login.item)
         menu.addItem(.separator())
         menu.addItem(withTitle: "About Aired", action: #selector(showAbout), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit Aired", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -268,21 +274,10 @@ import ServiceManagement
         episodes.filter { owned?.holds($0, history) != true }
     }
 
-    private func addHidden(_ hidden: [Episode]) {
-        guard !hidden.isEmpty else { return }
-        let list = NSMenu()
-        for episode in hidden {
-            let row = list.addItem(withTitle: episode.title, action: #selector(showAgain), keyEquivalent: "")
-            row.target = self
-            row.representedObject = episode
-        }
-        let parent = menu.addItem(withTitle: "Show Again", action: nil, keyEquivalent: "")
-        parent.subtitle = "Episodes no longer in your TV folder"
-        parent.submenu = list
-    }
-
     private func note(on episode: Episode) -> String {
-        if history.isOpened(episode) { return " · Opened" }
+        let followed = others.episodes.contains(episode) && history.isFollowing(episode) ? " · Followed" : ""
+        if history.isOpened(episode) { return " · Opened" + followed }
+        if !followed.isEmpty { return followed }
         return owned?.isNewShow(episode, history) == true ? " · New show" : ""
     }
 }
