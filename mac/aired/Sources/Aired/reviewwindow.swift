@@ -26,6 +26,7 @@ import SwiftUI
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
         refresh()
+        Task { await review.suggestShows() }
     }
 
     func windowDidBecomeKey(_ notification: Notification) {

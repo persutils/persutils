@@ -32,6 +32,9 @@ struct ReviewView: View {
             if let result = review.result {
                 Text(result)
             }
+            if let lookup = review.lookup {
+                Text(lookup).foregroundStyle(.secondary)
+            }
             if !tidy.episodes.isEmpty {
                 Section {
                     ForEach(tidy.episodes, id: \.self) { move in
@@ -83,10 +86,16 @@ private struct ReadyRow: View {
     var body: some View {
         let title = Tidy.title(move.destination)
         HStack {
+            if let show = move.show {
+                Poster(show: show, width: 60, pictures: review.pictures)
+            }
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).fontWeight(.medium)
                 PathLine(label: "Before", path: tidy.path(move.source))
                 PathLine(label: "After", path: tidy.path(move.destination))
+                if let folder = move.newFolder {
+                    PathLine(label: "New", path: "Creates the show folder “\(folder)”.")
+                }
             }
             Spacer()
             Button("Change Show…") { review.chooseShow(for: move.source) }

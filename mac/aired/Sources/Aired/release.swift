@@ -17,6 +17,13 @@ struct Release: Hashable {
         numbers = number...max(number, last)
     }
 
+    init?(video: URL) {
+        guard let release = Release(video.deletingPathExtension().lastPathComponent)
+            ?? Release(video.deletingLastPathComponent().lastPathComponent)
+        else { return nil }
+        self = release
+    }
+
     static func year(_ show: String) -> String? {
         show.replacing(/\[[^\]]*\]/, with: "")
             .firstMatch(of: /[ ._]\(?((?:19|20)\d\d)\)?\s*$/)

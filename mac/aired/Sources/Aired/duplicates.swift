@@ -56,9 +56,9 @@ extension Tidy {
 
     @concurrent static func keep(
         _ copy: Copy, of duplicate: Duplicate, in shows: URL, history: History = History(),
-        trash: @Sendable (URL) throws -> URL = Trash.move
+        suggestions: Suggestions = [:], trash: @Sendable (URL) throws -> URL = Trash.move
     ) async -> Outcome {
-        let current = try? await plan(for: shows, history: history)
+        let current = try? await plan(for: shows, history: history, suggestions: suggestions)
         guard current?.staying.contains(where: { $0.duplicate == duplicate }) == true,
               let rival = duplicate.rival(of: copy), Video(rival.file)?.isFinished == true
         else { return .changed }

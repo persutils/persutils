@@ -61,7 +61,8 @@ enum Library {
     }
 
     static func season(_ number: Int, in show: URL) throws -> URL {
-        try folders(in: show).first { Self.number(of: $0) == number }
+        let seasons = FileManager.default.fileExists(atPath: show.path) ? try folders(in: show) : []
+        return seasons.first { Self.number(of: $0) == number }
             ?? show.appending(path: String(format: "Season %02d", number), directoryHint: .isDirectory)
     }
 
@@ -95,10 +96,9 @@ struct Video {
     var isFinished: Bool { changed.timeIntervalSinceNow < -10 }
 
     init?(_ url: URL) {
-        let name = url.deletingPathExtension().lastPathComponent
         guard Self.isVideo(url),
               !Self.isSample(url),
-              let release = Release(name) ?? Release(url.deletingLastPathComponent().lastPathComponent),
+              let release = Release(video: url),
               let values = try? URL(filePath: url.path).resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]),
               values.isRegularFile == true, let size = values.fileSize, let changed = values.contentModificationDate
         else { return nil }

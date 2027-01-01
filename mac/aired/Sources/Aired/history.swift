@@ -54,6 +54,14 @@ struct History: Codable, Equatable {
         choices = (choices ?? [:]).merging([Self.code(Release.fullKey(show)): Self.folderCode(folderName)]) { $1 }
     }
 
+    mutating func choose(filed moves: [Tidy.Move]) {
+        for move in moves where FileManager.default.fileExists(atPath: move.destination.path) {
+            guard move.show != nil, let name = Release(video: move.source)?.show else { continue }
+            let folder = move.destination.deletingLastPathComponent().deletingLastPathComponent()
+            choose(folder.lastPathComponent, for: name)
+        }
+    }
+
     func choice(for show: String) -> String? {
         choices?[Self.code(Release.fullKey(show))]
     }
