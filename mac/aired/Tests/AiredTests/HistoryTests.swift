@@ -45,6 +45,14 @@ private func history(for episodes: [Episode]) -> History {
     #expect(!history.isOpened(first))
 }
 
+@Test func remembersOpenedEpisodesWhenAFeedFails() throws {
+    let first = try episode(1)
+    var history = history(for: [first])
+    history.markOpened(first)
+    history.update(for: [try episode(2)], isComplete: false)
+    #expect(history.isOpened(first))
+}
+
 @Test func savesCodesInsteadOfNames() throws {
     let settings = try #require(UserDefaults(suiteName: "AiredTests"))
     defer { settings.removePersistentDomain(forName: "AiredTests") }

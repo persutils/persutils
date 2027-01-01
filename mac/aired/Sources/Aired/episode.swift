@@ -13,14 +13,14 @@ struct Episode: Hashable, Sendable {
 
     var details: String {
         let day = released.formatted(.dateTime.weekday().day().month())
-        return [quality, day].compactMap { $0 }.joined(separator: " · ")
+        return "\(quality ?? "Quality not given") · \(day)"
     }
 
     init?(_ fields: [String: String]) {
         guard let name = fields["title"],
               let release = Release(name),
               let released = fields["pubDate"].flatMap(Self.date),
-              let magnet = [fields["link"], fields["enclosure"]].compactMap({ $0 }).lazy.compactMap(Self.magnet).first
+              let magnet = [fields["link"], fields["enclosure"], fields["magnetURI"]].compactMap({ $0 }).lazy.compactMap(Self.magnet).first
         else { return nil }
         show = fields["tv:show_name"] ?? release.show
         season = release.season
@@ -38,6 +38,27 @@ struct Episode: Hashable, Sendable {
         return episodes
             .sorted { $0.released > $1.released }
             .filter { seen.insert($0.title.lowercased()).inserted }
+    }
+
+    static func closestTo1080p(_ episodes: [Episode]) -> [Episode] {
+        var kept: [Episode] = []
+        for episode in episodes.sorted(by: isBetter) where !kept.contains(where: episode.isSame) { kept.append(episode) }
+        return kept.sorted { $0.released > $1.released }
+    }
+
+    func isSame(as other: Episode) -> Bool {
+        season == other.season && number == other.number
+            && !Set(showNames.map(Release.key)).isDisjoint(with: other.showNames.map(Release.key))
+            && showNames.allSatisfy { name in other.showNames.allSatisfy { Library.isSameYear(name, $0) } }
+    }
+
+    private static func isBetter(_ episode: Episode, than other: Episode) -> Bool {
+        let (distance, otherDistance) = (episode.distanceFrom1080p, other.distanceFrom1080p)
+        return distance == otherDistance ? episode.released > other.released : distance < otherDistance
+    }
+
+    private var distanceFrom1080p: Int {
+        quality.flatMap { Int($0.dropLast()) }.map { abs($0 - 1080) } ?? .max
     }
 
     private static func date(_ text: String) -> Date? {

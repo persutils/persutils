@@ -22,7 +22,31 @@ enum Feed {
     }
 
     @concurrent static func episodes() async throws(FeedError) -> [Episode] {
-        let link = try savedLink()
+        Episode.newestFirst(try await episodes(at: try savedLink()))
+    }
+
+    @concurrent static func others() async throws(FeedError) -> [URL: Others.Answer] {
+        let text: String?
+        do { text = try Keychain.text(for: "other-feeds") } catch { throw .linkRefused }
+        return await withTaskGroup(of: (URL, Others.Answer).self) { group in
+            for link in links(in: text ?? "") {
+                group.addTask {
+                    do throws(FeedError) {
+                        return (link, .success(try await episodes(at: link)))
+                    } catch {
+                        return (link, .failure(error))
+                    }
+                }
+            }
+            return await group.reduce(into: [URL: Others.Answer]()) { $0[$1.0] = $1.1 }
+        }
+    }
+
+    static func links(in text: String) -> Set<URL> {
+        Set(text.split(separator: " ").compactMap { URL(string: String($0)) })
+    }
+
+    private static func episodes(at link: URL) async throws(FeedError) -> [Episode] {
         guard link.scheme == "https" else { throw .notSecure }
         let settings = URLSessionConfiguration.ephemeral
         settings.waitsForConnectivity = true

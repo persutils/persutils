@@ -29,9 +29,9 @@ struct History: Codable, Equatable {
         opened.insert(Self.code(episode))
     }
 
-    mutating func update(for episodes: [Episode], at date: Date = .now) {
+    mutating func update(for episodes: [Episode], isComplete: Bool = true, at date: Date = .now) {
         firstChecked = firstChecked ?? date
-        guard !episodes.isEmpty else { return }
+        guard isComplete, !episodes.isEmpty else { return }
         opened.formIntersection(episodes.map(Self.code))
     }
 

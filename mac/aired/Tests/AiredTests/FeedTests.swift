@@ -38,6 +38,13 @@ private func item(
     #expect(found?.first?.magnet.absoluteString == "magnet:?xt=urn:btih:other")
 }
 
+@Test func readsAMagnetFromItsOwnField() {
+    let field = tag("torrent", tag("torrent:magnetURI", "magnet:?xt=urn:btih:own"))
+    let found = episodes(item("Low Tide 1x01", link: "elsewhere", extra: field))
+    #expect(found?.first?.magnet.absoluteString == "magnet:?xt=urn:btih:own")
+    #expect(episodes(item("Low Tide 1x01", link: "elsewhere", extra: tag("torrent:magnetURI", "a magnet:?xt=urn:btih:b"))) == [])
+}
+
 @Test func skipsUnusableItems() {
     #expect(episodes(item("Night Ferry Season 2")) == [])
     #expect(episodes(item("Night Ferry 2x05", link: "elsewhere")) == [])
@@ -46,6 +53,7 @@ private func item(
 
 @Test func keepsTheNewestReleaseOfEachEpisode() {
     let found = episodes(item("Low Tide 1x01 720p", day: "01") + item("Night Ferry 2x05", day: "08") + item("Low Tide 1x01 1080p", day: "15"))
+        .map(Episode.newestFirst)
     #expect(found?.map(\.title) == ["Low Tide S1 E1", "Night Ferry S2 E5"])
     #expect(found?.first?.quality == "1080p")
 }
