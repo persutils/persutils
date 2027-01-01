@@ -11,6 +11,7 @@ import ServiceManagement
     private var isCheckWanted = true
     private var isSwitchedOut = false
     private var isChecking = false
+    private var isMenuOpen = false
     private let website = Website()
     private let review = Review()
     private var history: History {
@@ -25,6 +26,7 @@ import ServiceManagement
         item.menu = menu
         menu.delegate = self
         NSApp.mainMenu = ReviewWindow.shortcuts
+        review.afterFiling = { [weak self] in await self?.readLibrary() }
         showMenu()
         NotificationCenter.default.addObserver(
             self, selector: #selector(screenChanged),
@@ -42,6 +44,14 @@ import ServiceManagement
     func menuNeedsUpdate(_ menu: NSMenu) {
         showMenu()
         Task { await readLibrary() }
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        isMenuOpen = true
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        isMenuOpen = false
     }
 
     @objc private func displayWoke() {
@@ -182,6 +192,7 @@ import ServiceManagement
         item.button?.image = NSImage(
             systemSymbolName: hasNew ? "tv.fill" : "tv",
             accessibilityDescription: hasNew ? "Aired, new episodes" : "Aired")
+        guard !isMenuOpen else { return }
         menu.removeAllItems()
         addRows(available)
         if review.count > 0 {
