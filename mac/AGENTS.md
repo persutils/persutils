@@ -24,14 +24,14 @@ Small macOS utilities. Run the commands below from the repository root.
 
 ## Aired
 - Build, test and install with `sh mac/aired/build.sh`.
-- Approved exception: it reads the user's feed over HTTPS, and only
-  `mac/aired/Sources/Aired/feed.swift` may connect to it.
+- Approved exception: it reads the feeds the user adds over HTTPS, and only
+  `mac/aired/Sources/Aired/feed.swift` may connect to them.
 - Approved exception: it searches TMDB over HTTPS when the user opens the show
   picker or searches in it, sending only the search text and the key. When the
   user opens the review window, it also searches for the names of shows without
   a folder. It loads the posters of the shows found from `image.tmdb.org`. Only
   `mac/aired/Sources/Aired/tmdb.swift` may connect to either.
-- Approved exception: it may check its feed and TV folder when the display wakes
+- Approved exception: it may check its feeds and TV folder when the display wakes
   or the user switches back while its icon is behind the menu bar overflow
   button, which cannot be detected.
 - Rename or move videos only after the user approves a list of each one before

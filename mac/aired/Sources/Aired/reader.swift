@@ -11,7 +11,7 @@ final class FeedReader: NSObject, XMLParserDelegate {
         let parser = XMLParser(data: data)
         parser.delegate = reader
         guard parser.parse(), reader.isFeed else { return nil }
-        return Episode.newestFirst(reader.items.compactMap(Episode.init))
+        return reader.items.compactMap(Episode.init)
     }
 
     func parser(
@@ -43,7 +43,8 @@ final class FeedReader: NSObject, XMLParserDelegate {
             fields = nil
         } else if element != "enclosure" {
             let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !value.isEmpty { fields?[element] = value }
+            let name = element.hasSuffix(":magnetURI") ? "magnetURI" : element
+            if !value.isEmpty { fields?[name] = value }
         }
         text = ""
     }

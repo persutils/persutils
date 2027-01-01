@@ -5,6 +5,7 @@ import ServiceManagement
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu = NSMenu()
     private var episodes: [Episode]?
+    private var others = Others()
     private var owned: Owned?
     private var status = "Not checked yet"
     private var lastCheck: Date?
@@ -89,18 +90,37 @@ import ServiceManagement
         status = "Checking…"
         showMenu()
         Task {
-            do throws(FeedError) {
-                let latest = try await Feed.episodes()
-                await readLibrary()
-                episodes = latest
-                history.update(for: latest)
+            async let other: Void = checkOthers()
+            let isMainRead = await checkMain()
+            showMenu()
+            await other
+            if isMainRead {
+                history.update(for: (episodes ?? []) + others.episodes, isComplete: others.isComplete)
                 history.save()
-                status = "Last checked \(Date.now.formatted(date: .omitted, time: .shortened))"
-            } catch {
-                status = error.message
             }
             isChecking = false
             showMenu()
+        }
+    }
+
+    private func checkMain() async -> Bool {
+        do throws(FeedError) {
+            let latest = try await Feed.episodes()
+            await readLibrary()
+            episodes = latest
+            status = "Last checked \(Date.now.formatted(date: .omitted, time: .shortened))"
+            return true
+        } catch {
+            status = error.message
+            return false
+        }
+    }
+
+    private func checkOthers() async {
+        do throws(FeedError) {
+            others.update(try await Feed.others())
+        } catch {
+            others.fail(error)
         }
     }
 
@@ -186,7 +206,8 @@ import ServiceManagement
     }
 
     private func showMenu() {
-        let missing = (episodes ?? []).filter { owned?.holds($0, history) != true }
+        let missing = notOwned(episodes ?? [])
+        let missingOthers = notOwned(others.unlisted(in: episodes ?? []))
         let available = missing.filter { !history.hasSeen($0) }
         let hasNew = available.contains(where: history.isNew)
         item.button?.image = NSImage(
@@ -201,11 +222,15 @@ import ServiceManagement
             menu.addItem(withTitle: title, action: #selector(reviewFiles), keyEquivalent: "").target = self
             menu.addItem(.separator())
         }
+        if !others.isEmpty {
+            menu.addItem(OthersMenu.item(for: others, listing: missingOthers.filter { !history.hasSeen($0) }, row: row))
+            menu.addItem(.separator())
+        }
         let checkNow = menu.addItem(withTitle: "Check Now", action: #selector(check), keyEquivalent: "")
         checkNow.target = self
         checkNow.subtitle = status
         menu.addItem(withTitle: "Open Feed Website", action: #selector(Website.open), keyEquivalent: "").target = website
-        addHidden(owned == nil ? [] : missing.filter(history.hasSeen))
+        addHidden(owned == nil ? [] : (missing + missingOthers).filter(history.hasSeen))
         menu.addItem(.separator())
         let choose = menu.addItem(withTitle: "Choose TV Folder…", action: #selector(chooseShows), keyEquivalent: "")
         choose.target = self
@@ -226,12 +251,21 @@ import ServiceManagement
             warning.subtitle = "May include episodes you have"
         }
         for episode in available {
-            let row = menu.addItem(withTitle: episode.title, action: #selector(openEpisode), keyEquivalent: "")
-            row.target = self
-            row.representedObject = episode
-            row.subtitle = episode.details + note(on: episode)
+            menu.addItem(row(for: episode))
         }
         menu.addItem(.separator())
+    }
+
+    private func row(for episode: Episode) -> NSMenuItem {
+        let row = NSMenuItem(title: episode.title, action: #selector(openEpisode), keyEquivalent: "")
+        row.target = self
+        row.representedObject = episode
+        row.subtitle = episode.details + note(on: episode)
+        return row
+    }
+
+    private func notOwned(_ episodes: [Episode]) -> [Episode] {
+        episodes.filter { owned?.holds($0, history) != true }
     }
 
     private func addHidden(_ hidden: [Episode]) {
