@@ -9,11 +9,16 @@ private func show(_ id: Int, _ name: String, _ year: String? = "2025", original:
 @Test func readsSearchResults() {
     let answer = """
         {"page": 1, "results": [
-            {"id": 7, "name": "Night Ferry", "original_name": "Nattfärjan", "first_air_date": "2025-03-01"},
-            {"id": 8, "name": "Low Tide", "first_air_date": ""}
+            {"id": 7, "name": "Night Ferry", "original_name": "Nattfärjan", "first_air_date": "2025-03-01", "poster_path": "/ferry.jpg"},
+            {"id": 8, "name": "Low Tide", "first_air_date": "", "poster_path": null}
         ]}
         """
-    #expect(TMDB.shows(in: Data(answer.utf8)) == [show(7, "Night Ferry", original: "Nattfärjan"), show(8, "Low Tide", nil)])
+    var ferry = show(7, "Night Ferry", original: "Nattfärjan")
+    ferry.poster = "/ferry.jpg"
+    #expect(TMDB.shows(in: Data(answer.utf8)) == [ferry, show(8, "Low Tide", nil)])
+    #expect(ferry.posterLink?.host() == "image.tmdb.org")
+    #expect(ferry.posterLink?.path() == "/t/p/w500/ferry.jpg")
+    #expect(show(8, "Low Tide").posterLink == nil)
     #expect(TMDB.shows(in: Data("sorry".utf8)) == nil)
 }
 

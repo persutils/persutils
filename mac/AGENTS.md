@@ -27,8 +27,9 @@ Small macOS utilities. Run the commands below from the repository root.
 - Approved exception: it reads the user's feed over HTTPS, and only
   `mac/aired/Sources/Aired/feed.swift` may connect to it.
 - Approved exception: it searches TMDB over HTTPS when the user opens the show
-  picker or searches in it, sending only the search text and the key, and only
-  `mac/aired/Sources/Aired/tmdb.swift` may connect to it.
+  picker or searches in it, sending only the search text and the key. It loads
+  the posters of the shows found from `image.tmdb.org`. Only
+  `mac/aired/Sources/Aired/tmdb.swift` may connect to either.
 - Approved exception: it may check its feed and TV folder when the display wakes
   or the user switches back while its icon is behind the menu bar overflow
   button, which cannot be detected.

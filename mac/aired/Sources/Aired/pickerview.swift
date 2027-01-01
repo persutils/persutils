@@ -18,7 +18,7 @@ struct PickerView: View {
                         Text(status).foregroundStyle(.secondary)
                     }
                     ForEach(picker.found, id: \.self) { show in
-                        ShowRow(show: show).tag(ShowPicker.Choice.show(show))
+                        ShowRow(show: show, pictures: picker.pictures).tag(ShowPicker.Choice.show(show))
                     }
                 }
                 if !picker.folders.isEmpty {
@@ -40,10 +40,19 @@ struct PickerView: View {
             }
         }
         .padding(20)
-        .frame(width: 520, height: 460)
+        .frame(width: 520, height: 580)
     }
 
-    @ViewBuilder private var outcome: some View {
+    private var outcome: some View {
+        HStack {
+            if case .show(let show) = picker.choice {
+                Poster(show: show, width: 60, pictures: picker.pictures)
+            }
+            outcomeText
+        }
+    }
+
+    @ViewBuilder private var outcomeText: some View {
         if let folder = picker.newFolder {
             Text("New folder: \(folder)")
         } else if let folder = picker.chosenFolder {
@@ -56,9 +65,11 @@ struct PickerView: View {
 
 private struct ShowRow: View {
     let show: Show
+    let pictures: Pictures
 
     var body: some View {
         HStack {
+            Poster(show: show, width: 40, pictures: pictures)
             VStack(alignment: .leading) {
                 Text(show.name)
                 Text(show.year ?? "Year unknown").font(.callout).foregroundStyle(.secondary)

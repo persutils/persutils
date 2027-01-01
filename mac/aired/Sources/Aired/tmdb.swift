@@ -5,6 +5,7 @@ struct Show: Hashable, Sendable {
     let name: String
     let originalName: String
     let year: String?
+    var poster: String?
 
     var title: String { year.map { "\(name) (\($0))" } ?? name }
 
@@ -13,6 +14,15 @@ struct Show: Hashable, Sendable {
         link.scheme = "https"
         link.host = "www.themoviedb.org"
         link.path = "/tv/\(id)"
+        return link.url
+    }
+
+    var posterLink: URL? {
+        guard let poster, poster.hasPrefix("/") else { return nil }
+        var link = URLComponents()
+        link.scheme = "https"
+        link.host = "image.tmdb.org"
+        link.path = "/t/p/w500\(poster)"
         return link.url
     }
 
@@ -37,18 +47,27 @@ enum TMDBError: Error {
 }
 
 enum TMDB {
-    @concurrent static func shows(named name: String) async throws(TMDBError) -> [Show] {
-        let link = try link(for: name, key: savedKey())
+    private static let session: URLSession = {
         let settings = URLSessionConfiguration.ephemeral
         settings.timeoutIntervalForResource = 30
-        let session = URLSession(configuration: settings)
-        defer { session.finishTasksAndInvalidate() }
+        return URLSession(configuration: settings)
+    }()
+
+    @concurrent static func shows(named name: String) async throws(TMDBError) -> [Show] {
+        let link = try link(for: name, key: savedKey())
         guard let (data, response) = try? await session.data(from: link) else { throw .noAnswer }
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard code != 401 else { throw .keyRefused }
         guard code == 200 else { throw .status(code) }
         guard let shows = shows(in: data) else { throw .unknownFormat }
         return shows
+    }
+
+    @concurrent static func picture(at link: URL) async -> Data? {
+        guard let (data, response) = try? await session.data(from: link),
+              (response as? HTTPURLResponse)?.statusCode == 200
+        else { return nil }
+        return data
     }
 
     static func link(for name: String, key: String) throws(TMDBError) -> URL {
@@ -71,6 +90,7 @@ enum TMDB {
                 let name: String
                 let originalName: String?
                 let firstAirDate: String?
+                let posterPath: String?
             }
 
             let results: [Result]
@@ -79,7 +99,9 @@ enum TMDB {
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         return try? decoder.decode(Page.self, from: data).results.map {
             let year = $0.firstAirDate.map { String($0.prefix(4)) }
-            return Show(id: $0.id, name: $0.name, originalName: $0.originalName ?? $0.name, year: year == "" ? nil : year)
+            return Show(
+                id: $0.id, name: $0.name, originalName: $0.originalName ?? $0.name,
+                year: year == "" ? nil : year, poster: $0.posterPath)
         }
     }
 
