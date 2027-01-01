@@ -66,8 +66,12 @@ enum Library {
             ?? show.appending(path: String(format: "Season %02d", number), directoryHint: .isDirectory)
     }
 
+    static func title(of folder: String) -> String {
+        folder.replacing(/\s*(?:\(\d{4}\)|\[).*$/, with: "")
+    }
+
     static func name(_ video: Video, in show: URL) -> String {
-        let title = show.lastPathComponent.replacing(/\s*(?:\(\d{4}\)|\[).*$/, with: "")
+        let title = title(of: show.lastPathComponent)
         let numbers = video.release.numbers
         let first = String(format: "S%02dE%02d", video.release.season, numbers.lowerBound)
         let last = numbers.count > 1 ? String(format: "-E%02d", numbers.upperBound) : ""

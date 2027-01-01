@@ -5,8 +5,9 @@ import Observation
     var history = History.saved()
     let pictures = Pictures()
     var picker: ShowPicker?
-    var afterFiling: @MainActor () async -> Void = {}
+    var onChange: @MainActor () -> Void = {}
     private(set) var tidy: Tidy?
+    private(set) var owned: Owned?
     private(set) var isFiling = false
     private(set) var result: String?
     private(set) var lookup: String?
@@ -15,14 +16,35 @@ import Observation
 
     var count: Int { tidy.map { $0.episodes.count + $0.staying.count } ?? 0 }
 
+    var gaps: Gaps { owned?.gaps(history) ?? Gaps() }
+
     var isWaiting: Bool { tidy?.staying.contains { $0.reason == .changing } == true }
 
-    @discardableResult func reload() async -> Bool {
-        var latest: Tidy?
-        if let shows = Folders.shows { latest = try? await Tidy.plan(for: shows, history: history, suggestions: suggestions) }
-        guard latest != tidy else { return false }
-        tidy = latest
-        return true
+    func reload() async {
+        var latest: (tidy: Tidy?, owned: Owned?)
+        if let shows = Folders.shows {
+            latest.owned = try? await Owned.read(shows)
+            latest.tidy = try? await Tidy.plan(for: shows, history: history, suggestions: suggestions)
+        }
+        guard latest != (tidy, owned) else { return }
+        if let found = latest.owned, found != owned {
+            history.remember(found.seen)
+            history.save()
+        }
+        (tidy, owned) = latest
+        onChange()
+    }
+
+    func hide(_ gap: Gap) {
+        history.hide(gap)
+        history.save()
+        onChange()
+    }
+
+    func showAgain(_ gap: Gap) {
+        history.showAgain(gap)
+        history.save()
+        onChange()
     }
 
     func suggestShows() async {
@@ -75,7 +97,6 @@ import Observation
         Task {
             result = await Tidy.keep(copy, of: duplicate, in: shows, history: history, suggestions: suggestions).message
             await reload()
-            await afterFiling()
             isFiling = false
         }
     }
@@ -90,7 +111,6 @@ import Observation
             history.save()
             result = Tidy.result(filing: moves.count, filed: filed)
             await reload()
-            await afterFiling()
             isFiling = false
         }
     }

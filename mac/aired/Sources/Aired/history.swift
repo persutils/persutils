@@ -62,7 +62,21 @@ struct History: Codable, Equatable {
 
     mutating func forget(_ episode: Episode) {
         let folders = folders(for: episode)
-        seen?.remove(episode, in: folders)
+        seen?.remove(episode.season, episode.number, of: episode.showNames, in: folders)
+    }
+
+    func hasSeen(_ season: Int, _ number: Int, of folder: String) -> Bool {
+        seen?.holds(season, number, of: [folder], in: [Self.folderCode(folder)]) == true
+    }
+
+    mutating func hide(_ gap: Gap) {
+        var all = seen ?? Seen()
+        all.add(gap.season, gap.numbers, of: gap.folder)
+        seen = all
+    }
+
+    mutating func showAgain(_ gap: Gap) {
+        for number in gap.numbers { seen?.remove(gap.season, number, of: [gap.folder], in: [Self.folderCode(gap.folder)]) }
     }
 
     mutating func choose(_ folderName: String, for show: String) {
