@@ -86,8 +86,9 @@ struct Tidy: Equatable, Sendable {
     private static func destination(of video: Video, in show: URL?, among folders: [URL], _ history: History) -> URL? {
         let name = video.release.show
         let matches = Library.matches(for: name, in: folders, history)
-        guard matches.count < 2, let folder = matches.first ?? show, show == nil || show == folder,
-              Library.isSameYear(name, folder.lastPathComponent),
+        let present = show.flatMap { Library.isSameYear(name, $0.lastPathComponent) ? $0 : nil }
+        guard matches.count < 2, let folder = matches.first ?? present,
+              show == nil || show == folder || history.choice(for: name) != nil,
               let season = try? Library.season(video.release.season, in: folder)
         else { return nil }
         return season.appending(path: Library.name(video, in: folder))

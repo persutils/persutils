@@ -1,10 +1,14 @@
 import SwiftUI
 
 struct ReviewView: View {
-    let review: Review
+    @Bindable var review: Review
 
     var body: some View {
-        content.frame(minWidth: 560, minHeight: 320)
+        content
+            .frame(minWidth: 560, minHeight: 320)
+            .sheet(item: $review.picker) { picker in
+                PickerView(picker: picker, confirm: review.confirmShow)
+            }
     }
 
     @ViewBuilder private var content: some View {
@@ -31,7 +35,7 @@ struct ReviewView: View {
             if !tidy.episodes.isEmpty {
                 Section {
                     ForEach(tidy.episodes, id: \.self) { move in
-                        ReadyRow(tidy: tidy, move: move, isDisabled: review.isFiling) { review.file([move]) }
+                        ReadyRow(tidy: tidy, move: move, review: review)
                     }
                 } header: {
                     HStack {
@@ -60,7 +64,7 @@ struct ReviewView: View {
         if !files.isEmpty {
             Section(title) {
                 ForEach(files, id: \.self) { stay in
-                    StayingRow(title: Tidy.title(stay.file), path: tidy.path(stay.file), reason: stay.reason.explanation)
+                    StayingRow(tidy: tidy, stay: stay, review: review)
                 }
             }
         }
@@ -70,8 +74,7 @@ struct ReviewView: View {
 private struct ReadyRow: View {
     let tidy: Tidy
     let move: Tidy.Move
-    let isDisabled: Bool
-    let file: @MainActor () -> Void
+    let review: Review
 
     var body: some View {
         let title = Tidy.title(move.destination)
@@ -82,23 +85,35 @@ private struct ReadyRow: View {
                 PathLine(label: "After", path: tidy.path(move.destination))
             }
             Spacer()
-            Button("File", action: file)
-                .disabled(isDisabled)
+            Button("Change Show…") { review.chooseShow(for: move.source) }
+                .disabled(review.isFiling)
+                .accessibilityLabel("Change Show for \(title)…")
+            Button("File") { review.file([move]) }
+                .disabled(review.isFiling)
                 .accessibilityLabel("File \(title)")
         }
     }
 }
 
 private struct StayingRow: View {
-    let title: String
-    let path: String
-    let reason: String
+    let tidy: Tidy
+    let stay: Tidy.Stay
+    let review: Review
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).fontWeight(.medium)
-            Text(reason).foregroundStyle(.secondary)
-            PathLine(label: "Now", path: path)
+        let title = Tidy.title(stay.file)
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).fontWeight(.medium)
+                Text(stay.reason.explanation).foregroundStyle(.secondary)
+                PathLine(label: "Now", path: tidy.path(stay.file))
+            }
+            Spacer()
+            if stay.reason == .noShowFolder {
+                Button("Choose Show…") { review.chooseShow(for: stay.file) }
+                    .disabled(review.isFiling)
+                    .accessibilityLabel("Choose Show for \(title)…")
+            }
         }
     }
 }

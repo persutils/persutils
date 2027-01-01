@@ -106,7 +106,7 @@ private func tidied(_ files: [String], beside others: [String] = []) async throw
     try Data().write(to: root.appending(path: "Harbour.Boat.S01E01.mkv"))
     try age(root.appending(path: "Harbour.Boat.S01E01.mkv"))
     var history = History()
-    history.link([Release.key("Harbour Boat")], to: chosen)
+    history.choose(chosen.folderName, for: "harbour.boat")
     #expect(try await Tidy.plan(for: root).episodes.isEmpty)
     #expect(try await Tidy.plan(for: root, history: history).episodes.count == 1)
 }
@@ -125,7 +125,11 @@ private func tidied(_ files: [String], beside others: [String] = []) async throw
     try Data().write(to: root.appending(path: "Night.Ferry.1998.S01E01.mkv"))
     try age(root.appending(path: "Night.Ferry.1998.S01E01.mkv"))
     var history = History()
-    history.link(["nightferry"], to: Show(id: 1, name: "Night Ferry", originalName: "Night Ferry", year: "2025"))
+    history.choose(show, for: "Night Ferry")
+    #expect(try await Tidy.plan(for: root, history: history).episodes.isEmpty)
+    let earlier = #"{"opened":[],"showIDs":{"\#(History.code("nightferry"))":1}}"#
+    history = try JSONDecoder().decode(History.self, from: Data(earlier.utf8))
+    #expect(history.earlierChoice(for: "Night Ferry") == "tmdbid-1")
     #expect(try await Tidy.plan(for: root, history: history).episodes.isEmpty)
 }
 

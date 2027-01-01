@@ -36,7 +36,7 @@ private func history(_ files: [(show: String, file: String)]) throws -> History 
 @Test func remembersAShowSavedUnderAnotherName() throws {
     var history = try history([("The Harbour Boat (2026) [tmdbid-9]", "The Harbour Boat S01E01")])
     #expect(!history.hasSeen(try episode("Harbour Boat 1x01")))
-    history.link(["harbourboat"], to: Show(id: 9, name: "The Harbour Boat", originalName: "The Harbour Boat", year: "2026"))
+    history.choose("The Harbour Boat (2026) [tmdbid-9]", for: "Harbour Boat")
     #expect(history.hasSeen(try episode("Harbour Boat 1x01")))
 }
 

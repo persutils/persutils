@@ -2,6 +2,8 @@ import Foundation
 import Observation
 
 @MainActor @Observable final class Review {
+    var history = History.saved()
+    var picker: ShowPicker?
     private(set) var tidy: Tidy?
     private(set) var isFiling = false
     private(set) var result: String?
@@ -12,10 +14,28 @@ import Observation
 
     @discardableResult func reload() async -> Bool {
         var latest: Tidy?
-        if let shows = Folders.shows { latest = try? await Tidy.plan(for: shows, history: History.saved()) }
+        if let shows = Folders.shows { latest = try? await Tidy.plan(for: shows, history: history) }
         guard latest != tidy else { return false }
         tidy = latest
         return true
+    }
+
+    func chooseShow(for file: URL) {
+        guard let show = Video(file)?.release.show, let shows = Folders.shows else { return }
+        let picker = ShowPicker(show: show, file: file.lastPathComponent, shows: shows)
+        self.picker = picker
+        Task { await picker.load() }
+    }
+
+    func confirmShow() {
+        guard let picker else { return }
+        Task {
+            guard let folder = await picker.folder() else { return }
+            history.choose(folder, for: picker.show)
+            history.save()
+            self.picker = nil
+            await reload()
+        }
     }
 
     func clearResult() {
@@ -27,7 +47,7 @@ import Observation
         isFiling = true
         result = nil
         Task {
-            let filed = await Tidy.file(moves, in: shows, history: History.saved())
+            let filed = await Tidy.file(moves, in: shows, history: history)
             result = Tidy.result(filing: moves.count, filed: filed)
             await reload()
             isFiling = false

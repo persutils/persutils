@@ -34,10 +34,12 @@ struct Owned: Equatable, Sendable {
     }
 
     private func folders(for episode: Episode, _ history: History) -> Set<URL> {
-        let folders = shows.keys.filter { folder in
-            episode.showNames.allSatisfy { Library.isSameYear($0, folder.lastPathComponent) }
-        }
-        return Set(episode.showNames.flatMap { Library.matches(for: $0, in: folders, history) })
+        Set(episode.showNames.flatMap { name in
+            Library.matches(for: name, in: Array(shows.keys), history).filter { folder in
+                history.choice(for: name) != nil
+                    || episode.showNames.allSatisfy { Library.isSameYear($0, folder.lastPathComponent) }
+            }
+        })
     }
 
     private static func releases(in folder: URL) throws -> [Release] {

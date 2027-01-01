@@ -5,6 +5,7 @@ struct History: Codable, Equatable {
     private var firstChecked: Date?
     private var opened: Set<String> = []
     private var showIDs: [String: Int]?
+    private var choices: [String: String]?
     private var seen: Seen?
 
     static func saved(in settings: UserDefaults = .standard) -> History {
@@ -35,7 +36,7 @@ struct History: Codable, Equatable {
     }
 
     func hasSeen(_ episode: Episode) -> Bool {
-        seen?.holds(episode, id: showID(of: episode)) == true
+        seen?.holds(episode, in: folders(for: episode)) == true
     }
 
     mutating func remember(_ owned: Seen) {
@@ -45,20 +46,28 @@ struct History: Codable, Equatable {
     }
 
     mutating func forget(_ episode: Episode) {
-        let id = showID(of: episode)
-        seen?.remove(episode, id: id)
+        let folders = folders(for: episode)
+        seen?.remove(episode, in: folders)
     }
 
-    private func showID(of episode: Episode) -> Int? {
-        showID(for: Set(episode.showNames.map(Release.key)))
+    mutating func choose(_ folderName: String, for show: String) {
+        choices = (choices ?? [:]).merging([Self.code(Release.fullKey(show)): Self.folderCode(folderName)]) { $1 }
     }
 
-    func showID(for keys: Set<String>) -> Int? {
-        keys.lazy.compactMap { showIDs?[Self.code($0)] }.first
+    func choice(for show: String) -> String? {
+        choices?[Self.code(Release.fullKey(show))]
     }
 
-    mutating func link(_ keys: Set<String>, to show: Show) {
-        showIDs = (showIDs ?? [:]).merging(keys.map { (Self.code($0), show.id) }) { $1 }
+    func earlierChoice(for show: String) -> String? {
+        showIDs?[Self.code(Release.key(show))].map { "tmdbid-\($0)" }
+    }
+
+    private func folders(for episode: Episode) -> [String] {
+        episode.showNames.flatMap { [choice(for: $0), earlierChoice(for: $0)] }.compactMap { $0 }
+    }
+
+    static func folderCode(_ name: String) -> String {
+        name.firstMatch(of: /\[(tmdbid-\d+)\]/).map { String($0.1) } ?? code(name)
     }
 
     private static func code(_ episode: Episode) -> String {

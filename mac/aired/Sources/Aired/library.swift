@@ -2,9 +2,10 @@ import Foundation
 
 enum Library {
     static func matches(for show: String, in folders: [URL], _ history: History) -> [URL] {
+        if let folder = folder(history.choice(for: show), in: folders) { return [folder] }
         let key = Release.key(show)
         let folders = folders.filter { isSameYear(show, $0.lastPathComponent) }
-        if let id = history.showID(for: [key]), let folder = folders.first(where: { holds($0, id) }) { return [folder] }
+        if let folder = folder(history.earlierChoice(for: show), in: folders) { return [folder] }
         return folders.filter { Release.key($0.lastPathComponent) == key }
     }
 
@@ -17,8 +18,23 @@ enum Library {
         try folder.lastPathComponent.contains("[tmdbid-") || folders(in: folder).contains { number(of: $0) != nil }
     }
 
-    private static func holds(_ folder: URL, _ id: Int) -> Bool {
-        folder.lastPathComponent.contains("[tmdbid-\(id)]")
+    private static func folder(_ code: String?, in folders: [URL]) -> URL? {
+        code.flatMap { code in folders.first { History.folderCode($0.lastPathComponent) == code } }
+    }
+
+    @concurrent static func showFolders(in shows: URL) async throws -> [String] {
+        try folders(in: shows)
+            .filter { try isShow($0) || Release($0.lastPathComponent) == nil }
+            .map(\.lastPathComponent)
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    @concurrent static func addFolder(for show: Show, in shows: URL) async throws -> String {
+        let code = History.folderCode(show.folderName)
+        if let present = folder(code, in: try folders(in: shows)) { return present.lastPathComponent }
+        let folder = shows.appending(path: show.folderName, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        return show.folderName
     }
 
     static func move(_ video: URL, to target: URL) throws {
