@@ -12,11 +12,9 @@ import ServiceManagement
     private var isCheckWanted = true
     private var isSwitchedOut = false
     private var isChecking = false
-    private var isTidying = false
     private let website = Website()
     private let review = Review()
     private lazy var reviewWindow = ReviewWindow(review)
-    private var tidyStatus = ""
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         item.behavior = [.removalAllowed, .terminationOnRemoval]
@@ -152,23 +150,6 @@ import ServiceManagement
         Task { await readLibrary() }
     }
 
-    @objc private func tidyShows() {
-        guard !isTidying, let shows = Folders.shows else { return }
-        isTidying = true
-        Task {
-            defer { isTidying = false }
-            do {
-                let tidy = try await Tidy.plan(for: shows, history: history)
-                guard await tidy.isConfirmed() else { return }
-                let moved = await tidy.apply()
-                tidyStatus = "Tidied \(moved) of \(Tidy.count(tidy.episodes.count))"
-                await readLibrary()
-            } catch {
-                showAlert("The TV Folder Can’t Be Read", error.localizedDescription)
-            }
-        }
-    }
-
     @objc private func toggleLogin() {
         let service = SMAppService.mainApp
         do {
@@ -215,10 +196,6 @@ import ServiceManagement
         let choose = menu.addItem(withTitle: "Choose TV Folder…", action: #selector(chooseShows), keyEquivalent: "")
         choose.target = self
         choose.subtitle = Folders.status
-        let tidyAction = Folders.shows == nil ? nil : #selector(tidyShows)
-        let tidy = menu.addItem(withTitle: "Tidy TV Folder…", action: tidyAction, keyEquivalent: "")
-        tidy.target = self
-        tidy.subtitle = tidyStatus
         let login = menu.addItem(withTitle: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off

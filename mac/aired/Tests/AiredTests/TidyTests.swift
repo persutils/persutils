@@ -21,7 +21,7 @@ private func tidied(_ files: [String], beside others: [String] = []) async throw
         try age(url)
     }
     let tidy = try await Tidy.plan(for: root)
-    let moved = await tidy.apply()
+    let moved = await Tidy.file(tidy.episodes, in: root)
     let left = try FileManager.default.subpathsOfDirectory(atPath: root.path).filter { $0.contains(".") && !$0.hasSuffix("]") }
     return (left.filter { !URL(filePath: $0).pathExtension.isEmpty && !$0.hasSuffix(show) }.sorted(), moved, tidy.staying.count)
 }
@@ -89,15 +89,13 @@ private func tidied(_ files: [String], beside others: [String] = []) async throw
     try Data().write(to: season.appending(path: "ferry 2x06.mkv"))
     try age(season.appending(path: "ferry 2x06.mkv"))
     let tidy = try await Tidy.plan(for: root)
-    #expect(tidy.question == "Tidy 2 Videos?")
-    #expect(tidy.details == "You can’t undo this. 3 videos will stay in place.")
-    #expect(tidy.rows == [
-        Tidy.Row(before: "Holiday.mkv", after: "Stays in place: name is unclear", isStaying: true),
-        Tidy.Row(before: "Night.Ferry.S02E06.mkv", after: "Stays in place: episode is already there", isStaying: true),
-        Tidy.Row(before: "Salt.Road.S01E01.mkv", after: "Stays in place: no matching show folder", isStaying: true),
-        Tidy.Row(before: "Night.Ferry.S02E05.mkv", after: "\(show) / Season 02 / Night Ferry S02E05.mkv", isStaying: false),
-        Tidy.Row(before: "\(show) / Season 02 / ferry 2x06.mkv", after: "\(show) / Season 02 / Night Ferry S02E06.mkv", isStaying: false),
-    ])
+    func names(_ paths: [String]) -> [String] { paths.map { "\(root.lastPathComponent) › \($0)" } }
+    #expect(tidy.staying.map { tidy.path($0.file) } == names(["Holiday.mkv", "Night.Ferry.S02E06.mkv", "Salt.Road.S01E01.mkv"]))
+    #expect(tidy.staying.map(\.reason) == [.unclearName, .duplicate, .noShowFolder])
+    #expect(tidy.episodes.map { tidy.path($0.source) } == names(["Night.Ferry.S02E05.mkv", "\(show) › Season 02 › ferry 2x06.mkv"]))
+    #expect(tidy.episodes.map { tidy.path($0.destination) } == names([
+        "\(show) › Season 02 › Night Ferry S02E05.mkv", "\(show) › Season 02 › Night Ferry S02E06.mkv",
+    ]))
 }
 
 @Test func usesTheShowSavedForAName() async throws {
@@ -142,14 +140,12 @@ private func tidied(_ files: [String], beside others: [String] = []) async throw
     try FileManager.default.createDirectory(at: root.appending(path: show), withIntermediateDirectories: true)
     let file = root.appending(path: "Night.Ferry.S02E05.mkv")
     try Data().write(to: file)
-    #expect(try await Tidy.plan(for: root).rows == [
-        Tidy.Row(before: "Night.Ferry.S02E05.mkv", after: "Stays in place: file is still changing", isStaying: true),
-    ])
+    #expect(try await Tidy.plan(for: root).staying.map(\.reason) == [.changing])
     try age(file)
     let tidy = try await Tidy.plan(for: root)
     try Data("more".utf8).write(to: file)
     #expect(tidy.episodes.count == 1)
-    #expect(await tidy.apply() == 0)
+    #expect(await Tidy.file(tidy.episodes, in: root) == 0)
 }
 
 @Test func leavesADownloadFolderWithoutItsShow() async throws {
@@ -170,7 +166,8 @@ private func tidied(_ files: [String], beside others: [String] = []) async throw
     try FileManager.default.createDirectory(at: root.appending(path: "a/b/TV"), withIntermediateDirectories: true)
     try FileManager.default.createSymbolicLink(at: root.appending(path: "link"), withDestinationURL: root.appending(path: "a/b"))
     try Data().write(to: root.appending(path: "a/b/TV/Salt.Road.S01E01.mkv"))
-    #expect(try await Tidy.plan(for: root.appending(path: "link/TV")).rows.map(\.before) == ["Salt.Road.S01E01.mkv"])
+    let tidy = try await Tidy.plan(for: root.appending(path: "link/TV"))
+    #expect(tidy.staying.map { tidy.path($0.file) } == ["TV › Salt.Road.S01E01.mkv"])
 }
 
 @Test func filesOnlyWhatIsStillAsShown() async throws {
@@ -186,7 +183,7 @@ private func tidied(_ files: [String], beside others: [String] = []) async throw
     #expect(moves.count == 3)
     try Data("mine".utf8).write(to: season.appending(path: "Night Ferry S02E05.mkv"))
     try Data("more".utf8).write(to: root.appending(path: "Night.Ferry.S02E06.mkv"))
-    #expect(try await Tidy.file(moves, in: root) == 1)
+    #expect(await Tidy.file(moves, in: root) == 1)
     #expect(try String(contentsOf: season.appending(path: "Night Ferry S02E05.mkv"), encoding: .utf8) == "mine")
     #expect(Library.files(in: root).filter(Video.isVideo).count == 2)
     #expect(Library.files(in: season).map(\.lastPathComponent) == ["Night Ferry S02E05.mkv", "Night Ferry S02E07.mkv"])
@@ -207,4 +204,12 @@ private func tidied(_ files: [String], beside others: [String] = []) async throw
     #expect(tidy.path(move.destination) == "TV › \(show) › Season 02 › Night Ferry S02E05-E06.mkv")
     #expect(Tidy.title(move.destination) == "Night Ferry S2 E5–6")
     #expect(Tidy.title(root.appending(path: "Holiday.mkv")) == "Holiday.mkv")
+}
+
+@Test func saysHowManyFilesWereFiled() {
+    #expect(Tidy.result(filing: 1, filed: 1) == nil)
+    #expect(Tidy.result(filing: 1, filed: 0) == "The file wasn’t filed. It changed, or it couldn’t be moved.")
+    #expect(Tidy.result(filing: 3, filed: 3) == "3 files were filed.")
+    #expect(Tidy.result(filing: 3, filed: 1) == "1 file was filed. 2 weren’t. They changed, or they couldn’t be moved.")
+    #expect(Tidy.result(filing: 3, filed: 2) == "2 files were filed. 1 wasn’t. It changed, or it couldn’t be moved.")
 }

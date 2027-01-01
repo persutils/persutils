@@ -22,6 +22,7 @@ import SwiftUI
     func show() {
         let window = window ?? makeWindow()
         self.window = window
+        review.clearResult()
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
         refresh()
