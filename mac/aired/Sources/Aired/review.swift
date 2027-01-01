@@ -5,6 +5,7 @@ import Observation
     var history = History.saved()
     let pictures = Pictures()
     var picker: ShowPicker?
+    var afterFiling: @MainActor () async -> Void = {}
     private(set) var tidy: Tidy?
     private(set) var isFiling = false
     private(set) var result: String?
@@ -74,6 +75,7 @@ import Observation
         Task {
             result = await Tidy.keep(copy, of: duplicate, in: shows, history: history, suggestions: suggestions).message
             await reload()
+            await afterFiling()
             isFiling = false
         }
     }
@@ -88,6 +90,7 @@ import Observation
             history.save()
             result = Tidy.result(filing: moves.count, filed: filed)
             await reload()
+            await afterFiling()
             isFiling = false
         }
     }
