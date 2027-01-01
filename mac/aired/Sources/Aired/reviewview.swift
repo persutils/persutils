@@ -64,7 +64,11 @@ struct ReviewView: View {
         if !files.isEmpty {
             Section(title) {
                 ForEach(files, id: \.self) { stay in
-                    StayingRow(tidy: tidy, stay: stay, review: review)
+                    if let duplicate = stay.duplicate {
+                        DuplicateRow(tidy: tidy, duplicate: duplicate, review: review)
+                    } else {
+                        StayingRow(tidy: tidy, stay: stay, review: review)
+                    }
                 }
             }
         }
@@ -118,7 +122,7 @@ private struct StayingRow: View {
     }
 }
 
-private struct PathLine: View {
+struct PathLine: View {
     let label: String
     let path: String
 

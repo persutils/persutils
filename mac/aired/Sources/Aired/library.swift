@@ -48,7 +48,7 @@ enum Library {
         }
     }
 
-    private static func companions(of video: URL) -> [(URL, ending: String)] {
+    static func companions(of video: URL) -> [(URL, ending: String)] {
         let name = video.deletingPathExtension().lastPathComponent
         return files(in: video.deletingLastPathComponent())
             .filter { !Video.isVideo($0) }
