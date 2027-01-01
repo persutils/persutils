@@ -23,6 +23,10 @@ struct Release: Hashable {
             .map { String($0.1) }
     }
 
+    static func fullKey(_ show: String) -> String {
+        [key(show), year(show)].compactMap { $0 }.joined(separator: " ")
+    }
+
     static func key(_ show: String) -> String {
         show.replacing(/\[[^\]]*\]/, with: "")
             .replacing(/[ ._]\(?(?:19|20)\d\d\)?\s*$/, with: "")

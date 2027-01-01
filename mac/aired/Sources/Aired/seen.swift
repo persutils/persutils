@@ -5,10 +5,9 @@ struct Seen: Codable, Equatable, Sendable {
 
     mutating func add(_ release: Release, of show: String) {
         let year = Release.year(show) ?? ""
-        let id = show.firstMatch(of: /\[tmdbid-(\d+)\]/).flatMap { Int($0.1) }
         for number in release.numbers {
-            for code in Self.codes([show], id, release.season, number) {
-                years[code, default: []].insert(year)
+            for name in [Release.key(show), History.folderCode(show)] {
+                years[Self.code(name, release.season, number), default: []].insert(year)
             }
         }
     }
@@ -17,14 +16,17 @@ struct Seen: Codable, Equatable, Sendable {
         years.merge(other.years) { $0.union($1) }
     }
 
-    func holds(_ episode: Episode, id: Int?) -> Bool {
-        Self.codes(episode.showNames, id, episode.season, episode.number).contains { code in
-            years[code]?.contains { Self.isPossible($0, for: episode) } == true
-        }
+    func holds(_ episode: Episode, in folders: [String]) -> Bool {
+        folders.contains { years[Self.code($0, episode)]?.isEmpty == false }
+            || episode.showNames.contains { name in
+                years[Self.code(Release.key(name), episode)]?.contains { Self.isPossible($0, for: episode) } == true
+            }
     }
 
-    mutating func remove(_ episode: Episode, id: Int?) {
-        for code in Self.codes(episode.showNames, id, episode.season, episode.number) {
+    mutating func remove(_ episode: Episode, in folders: [String]) {
+        for folder in folders { years[Self.code(folder, episode)] = nil }
+        for name in episode.showNames {
+            let code = Self.code(Release.key(name), episode)
             years[code] = years[code]?.filter { !Self.isPossible($0, for: episode) }
         }
     }
@@ -33,8 +35,11 @@ struct Seen: Codable, Equatable, Sendable {
         year.isEmpty || episode.showNames.compactMap(Release.year).allSatisfy { $0 == year }
     }
 
-    private static func codes(_ shows: Set<String>, _ id: Int?, _ season: Int, _ number: Int) -> Set<String> {
-        let names = shows.map(Release.key) + (id.map { ["tmdbid-\($0)"] } ?? [])
-        return Set(names.map { History.code("\($0) \(season) \(number)") })
+    private static func code(_ name: String, _ episode: Episode) -> String {
+        code(name, episode.season, episode.number)
+    }
+
+    private static func code(_ name: String, _ season: Int, _ number: Int) -> String {
+        History.code("\(name) \(season) \(number)")
     }
 }

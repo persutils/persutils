@@ -8,6 +8,14 @@ struct Show: Hashable, Sendable {
 
     var title: String { year.map { "\(name) (\($0))" } ?? name }
 
+    var page: URL? {
+        var link = URLComponents()
+        link.scheme = "https"
+        link.host = "www.themoviedb.org"
+        link.path = "/tv/\(id)"
+        return link.url
+    }
+
     var folderName: String {
         title.replacing(": ", with: " - ").replacing(/[<>:"\/\\|?*]/, with: "") + " [tmdbid-\(id)]"
     }

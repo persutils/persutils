@@ -5,7 +5,6 @@ import ServiceManagement
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu = NSMenu()
     private var episodes: [Episode]?
-    private var history = History.saved()
     private var owned: Owned?
     private var status = "Not checked yet"
     private var lastCheck: Date?
@@ -14,6 +13,10 @@ import ServiceManagement
     private var isChecking = false
     private let website = Website()
     private let review = Review()
+    private var history: History {
+        get { review.history }
+        set { review.history = newValue }
+    }
     private lazy var reviewWindow = ReviewWindow(review)
 
     func applicationDidFinishLaunching(_ notification: Notification) {

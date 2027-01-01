@@ -26,8 +26,8 @@ Small macOS utilities. Run the commands below from the repository root.
 - Build, test and install with `sh mac/aired/build.sh`.
 - Approved exception: it reads the user's feed over HTTPS, and only
   `mac/aired/Sources/Aired/feed.swift` may connect to it.
-- Approved exception: it searches TMDB over HTTPS for a show that has no folder,
-  sending only the show's name and the key, and only
+- Approved exception: it searches TMDB over HTTPS when the user opens the show
+  picker or searches in it, sending only the search text and the key, and only
   `mac/aired/Sources/Aired/tmdb.swift` may connect to it.
 - Approved exception: it may check its feed and TV folder when the display wakes
   or the user switches back while its icon is behind the menu bar overflow
