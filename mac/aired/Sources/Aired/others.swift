@@ -28,6 +28,12 @@ struct Others: Sendable {
         episodes.filter { !main.contains(where: $0.isSame) }
     }
 
+    func followed(in history: History) -> [Episode] {
+        episodes.filter(history.isFollowing).reduce(into: []) { shows, episode in
+            if !shows.contains(where: episode.isSameShow) { shows.append(episode) }
+        }
+    }
+
     func summary(listing count: Int, of total: Int) -> String {
         if let problem { return problem }
         if total == 0 { return "No episodes to download" }
