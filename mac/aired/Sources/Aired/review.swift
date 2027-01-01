@@ -42,6 +42,17 @@ import Observation
         result = nil
     }
 
+    func keep(_ copy: Tidy.Copy, of duplicate: Tidy.Duplicate) {
+        guard !isFiling, let shows = Folders.shows else { return }
+        isFiling = true
+        result = nil
+        Task {
+            result = await Tidy.keep(copy, of: duplicate, in: shows, history: history).message
+            await reload()
+            isFiling = false
+        }
+    }
+
     func file(_ moves: [Tidy.Move]) {
         guard !isFiling, let shows = Folders.shows else { return }
         isFiling = true

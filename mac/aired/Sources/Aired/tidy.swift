@@ -13,6 +13,7 @@ struct Tidy: Equatable, Sendable {
     struct Stay: Hashable, Sendable {
         let file: URL
         let reason: Reason
+        var duplicate: Duplicate?
     }
 
     let root: URL
@@ -52,8 +53,11 @@ struct Tidy: Equatable, Sendable {
                 tidy.staying.append(Stay(file: file, reason: .changing))
                 continue
             }
-            if tidy.holds(video, at: target) {
-                tidy.staying.append(Stay(file: file, reason: .duplicate))
+            let others = tidy.others(like: video, at: target)
+            if !others.isEmpty {
+                let duplicate = Duplicate(file: Copy(video), others: others.map(Copy.init), destination: target)
+                guard !tidy.staying.contains(where: { $0.duplicate?.isSamePair(as: duplicate) == true }) else { continue }
+                tidy.staying.append(Stay(file: file, reason: .duplicate, duplicate: duplicate))
             } else {
                 tidy.episodes.append(Move(source: file, destination: target))
             }
@@ -94,12 +98,12 @@ struct Tidy: Equatable, Sendable {
         return season.appending(path: Library.name(video, in: folder))
     }
 
-    private func holds(_ video: Video, at target: URL) -> Bool {
+    private func others(like video: Video, at target: URL) -> [Video] {
         let folder = target.deletingLastPathComponent()
-        let planned = episodes.map(\.destination).filter { $0.deletingLastPathComponent() == folder }
-        let present = Library.files(in: folder).filter { Video.isVideo($0) && $0.path != video.url.path } + planned
-        return present.compactMap { Release($0.deletingPathExtension().lastPathComponent) }.contains {
-            $0.season == video.release.season && $0.numbers.overlaps(video.release.numbers)
+        let planned = episodes.filter { $0.destination.deletingLastPathComponent() == folder }.map(\.source)
+        let present = Library.files(in: folder).filter { $0.path != video.url.path && !planned.contains($0) }
+        return (present + planned).compactMap(Video.init).filter {
+            $0.release.season == video.release.season && $0.release.numbers.overlaps(video.release.numbers)
         }
     }
 }

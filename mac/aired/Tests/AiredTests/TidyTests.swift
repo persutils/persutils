@@ -59,7 +59,7 @@ private func tidied(_ files: [String], beside others: [String] = []) async throw
 @Test func keepsTwoVersionsOfAnEpisode() async throws {
     let files = ["\(show)/Season 02/Night Ferry S02E03 1080p.mkv", "\(show)/Season 02/Night Ferry S02E03 720p.mkv"]
     let result = try await tidied(files)
-    #expect(result == (files, 0, 2))
+    #expect(result == (files, 0, 1))
 }
 
 @Test func keepsVideosItCannotPlace() async throws {
