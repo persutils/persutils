@@ -9,7 +9,7 @@ struct ReviewView: View {
 
     @ViewBuilder private var content: some View {
         if let tidy = review.tidy {
-            if review.count == 0, review.problem == nil {
+            if review.count == 0, review.result == nil {
                 ContentUnavailableView(
                     "No Files to Review", systemImage: "checkmark.circle",
                     description: Text("Finished downloads appear here."))
@@ -25,16 +25,24 @@ struct ReviewView: View {
 
     private func list(_ tidy: Tidy) -> some View {
         Form {
-            if let problem = review.problem {
-                Label(problem, systemImage: "exclamationmark.triangle")
+            if let result = review.result {
+                Text(result)
             }
             if !tidy.episodes.isEmpty {
                 Section {
                     ForEach(tidy.episodes, id: \.self) { move in
-                        ReadyRow(tidy: tidy, move: move, isDisabled: review.isFiling) { review.file(move) }
+                        ReadyRow(tidy: tidy, move: move, isDisabled: review.isFiling) { review.file([move]) }
                     }
                 } header: {
-                    Text("Ready to File")
+                    HStack {
+                        Text("Ready to File")
+                        Spacer()
+                        if tidy.episodes.count > 1 {
+                            Button("File All") { review.file(tidy.episodes) }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(review.isFiling)
+                        }
+                    }
                 } footer: {
                     Text("Filing moves and renames a file. You can’t undo it.")
                 }

@@ -6,11 +6,8 @@ struct Tidy: Equatable, Sendable {
         let destination: URL
     }
 
-    enum Reason: String {
-        case unclearName = "name is unclear"
-        case noShowFolder = "no matching show folder"
-        case changing = "file is still changing"
-        case duplicate = "episode is already there"
+    enum Reason {
+        case unclearName, noShowFolder, changing, duplicate
     }
 
     struct Stay: Hashable, Sendable {
@@ -64,15 +61,22 @@ struct Tidy: Equatable, Sendable {
         return tidy
     }
 
-    @concurrent func apply() async -> Int {
-        episodes.count {
-            Video($0.source)?.isFinished == true && (try? Library.move($0.source, to: $0.destination)) != nil
+    @concurrent static func file(_ moves: [Move], in shows: URL, history: History = History()) async -> Int {
+        var filed = 0
+        for move in moves {
+            let current = try? await plan(for: shows, history: history).episodes
+            guard current?.contains(move) == true, (try? Library.move(move.source, to: move.destination)) != nil else { continue }
+            filed += 1
         }
+        return filed
     }
 
-    @concurrent static func file(_ moves: [Move], in shows: URL, history: History = History()) async throws -> Int {
-        let current = try await plan(for: shows, history: history).episodes
-        return moves.count { current.contains($0) && (try? Library.move($0.source, to: $0.destination)) != nil }
+    static func result(filing count: Int, filed: Int) -> String? {
+        let done = filed == 1 ? "1 file was filed." : "\(filed) files were filed."
+        let failed = count - filed
+        guard failed > 0 else { return count == 1 ? nil : done }
+        let rest = failed == 1 ? "1 wasn’t. It changed, or it couldn’t be moved." : "\(failed) weren’t. They changed, or they couldn’t be moved."
+        return count == 1 ? "The file wasn’t filed. It changed, or it couldn’t be moved." : "\(done) \(rest)"
     }
 
     private static func isListed(_ file: URL) -> Bool {
@@ -100,31 +104,6 @@ struct Tidy: Equatable, Sendable {
 }
 
 extension Tidy {
-    struct Row: Equatable {
-        let before: String
-        let after: String
-        let isStaying: Bool
-    }
-
-    var rows: [Row] {
-        staying.map { Row(before: name($0.file), after: "Stays in place: \($0.reason.rawValue)", isStaying: true) }
-            + episodes.map { Row(before: name($0.source), after: name($0.destination), isStaying: false) }
-    }
-
-    var question: String {
-        episodes.isEmpty ? "Nothing to Tidy" : "Tidy \(Self.count(episodes.count))?"
-    }
-
-    var details: String {
-        let rest = staying.count == 1 ? "1 video will stay in place." : "\(staying.count) videos will stay in place."
-        return [episodes.isEmpty ? nil : "You can’t undo this.", staying.isEmpty ? nil : rest]
-            .compactMap { $0 }.joined(separator: " ")
-    }
-
-    static func count(_ episodes: Int) -> String {
-        episodes == 1 ? "1 Video" : "\(episodes) Videos"
-    }
-
     func path(_ file: URL) -> String {
         file.pathComponents.dropFirst(root.pathComponents.count - 1).joined(separator: " › ")
     }
@@ -133,9 +112,5 @@ extension Tidy {
         guard let release = Release(file.deletingPathExtension().lastPathComponent) else { return file.lastPathComponent }
         let last = release.numbers.count > 1 ? "–\(release.numbers.upperBound)" : ""
         return "\(release.show) S\(release.season) E\(release.numbers.lowerBound)\(last)"
-    }
-
-    private func name(_ file: URL) -> String {
-        file.pathComponents.dropFirst(root.pathComponents.count).joined(separator: " / ")
     }
 }

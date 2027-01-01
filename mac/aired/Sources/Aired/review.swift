@@ -4,7 +4,7 @@ import Observation
 @MainActor @Observable final class Review {
     private(set) var tidy: Tidy?
     private(set) var isFiling = false
-    private(set) var problem: String?
+    private(set) var result: String?
 
     var count: Int { tidy.map { $0.episodes.count + $0.staying.count } ?? 0 }
 
@@ -18,13 +18,17 @@ import Observation
         return true
     }
 
-    func file(_ move: Tidy.Move) {
+    func clearResult() {
+        result = nil
+    }
+
+    func file(_ moves: [Tidy.Move]) {
         guard !isFiling, let shows = Folders.shows else { return }
         isFiling = true
-        problem = nil
+        result = nil
         Task {
-            let filed = try? await Tidy.file([move], in: shows, history: History.saved())
-            if filed != 1 { problem = "“\(move.source.lastPathComponent)” wasn’t filed. It changed, or it couldn’t be moved." }
+            let filed = await Tidy.file(moves, in: shows, history: History.saved())
+            result = Tidy.result(filing: moves.count, filed: filed)
             await reload()
             isFiling = false
         }
