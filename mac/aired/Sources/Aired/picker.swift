@@ -8,6 +8,7 @@ import Observation
 
     let show: String
     let file: String
+    let pictures = Pictures()
     var choice: Choice?
     private(set) var query: String
     private(set) var found: [Show] = []
