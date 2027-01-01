@@ -16,9 +16,9 @@ struct Owned: Equatable, Sendable {
                 owned.unfiled += try releases(in: show)
             }
         }
-        for release in owned.unfiled { owned.seen.add(release, of: release.show) }
+        for release in owned.unfiled { owned.seen.add(release.season, release.numbers, of: release.show) }
         for (show, releases) in owned.shows {
-            for release in releases { owned.seen.add(release, of: show.lastPathComponent) }
+            for release in releases { owned.seen.add(release.season, release.numbers, of: show.lastPathComponent) }
         }
         return owned
     }
@@ -31,6 +31,15 @@ struct Owned: Equatable, Sendable {
 
     func isNewShow(_ episode: Episode, _ history: History) -> Bool {
         folders(for: episode, history).isEmpty
+    }
+
+    func releases(_ history: History) -> [(folder: String, releases: [Release])] {
+        var all = shows
+        for release in unfiled {
+            for folder in Library.matches(for: release.show, in: Array(shows.keys), history) { all[folder]?.append(release) }
+        }
+        return all.map { ($0.key.lastPathComponent, $0.value) }
+            .sorted { $0.folder.localizedStandardCompare($1.folder) == .orderedAscending }
     }
 
     private func folders(for episode: Episode, _ history: History) -> Set<URL> {

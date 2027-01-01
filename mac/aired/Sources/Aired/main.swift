@@ -5,7 +5,6 @@ import AppKit
     private let menu = NSMenu()
     private var episodes: [Episode]?
     private var others = Others()
-    private var owned: Owned?
     private var status = "Not checked yet"
     private var lastCheck: Date?
     private var isCheckWanted = true
@@ -19,6 +18,9 @@ import AppKit
         get { review.history }
         set { review.history = newValue }
     }
+    private var lists: EpisodeLists {
+        EpisodeLists(main: episodes ?? [], others: others, owned: review.owned, history: history)
+    }
     private lazy var reviewWindow = ReviewWindow(review)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -27,7 +29,7 @@ import AppKit
         item.menu = menu
         menu.delegate = self
         NSApp.mainMenu = ReviewWindow.shortcuts
-        review.afterFiling = { [weak self] in await self?.readLibrary() }
+        review.onChange = { [weak self] in self?.showMenu() }
         showMenu()
         NotificationCenter.default.addObserver(
             self, selector: #selector(screenChanged),
@@ -44,7 +46,7 @@ import AppKit
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         showMenu()
-        Task { await readLibrary() }
+        Task { await review.reload() }
     }
 
     func menuWillOpen(_ menu: NSMenu) {
@@ -106,7 +108,7 @@ import AppKit
     private func checkMain() async -> Bool {
         do throws(FeedError) {
             let latest = try await Feed.episodes()
-            await readLibrary()
+            await review.reload()
             episodes = latest
             status = "Last checked \(Date.now.formatted(date: .omitted, time: .shortened))"
             return true
@@ -122,19 +124,6 @@ import AppKit
         } catch {
             others.fail(error)
         }
-    }
-
-    private func readLibrary() async {
-        var latest: Owned?
-        if let shows = Folders.shows { latest = try? await Owned.read(shows) }
-        let hasNewFiles = await review.reload()
-        guard latest != owned || hasNewFiles else { return }
-        owned = latest
-        if let latest {
-            history.remember(latest.seen)
-            history.save()
-        }
-        showMenu()
     }
 
     @objc private func showAgain(_ row: NSMenuItem) {
@@ -160,7 +149,7 @@ import AppKit
             return showAlert("The Torrent App Didn’t Open", "Open it yourself, then choose the episode again.")
         }
         history.markOpened(episode)
-        if others.unlisted(in: episodes ?? []).contains(where: episode.isSame) { history.follow(episode) }
+        if lists.unfollowed.contains(episode) { history.follow(episode) }
         history.save()
         showMenu()
     }
@@ -188,7 +177,7 @@ import AppKit
             return showAlert("The TV Folder Wasn’t Saved", error.localizedDescription)
         }
         showMenu()
-        Task { await readLibrary() }
+        Task { await review.reload() }
     }
 
     private func showAlert(_ title: String, _ advice: String) {
@@ -200,19 +189,19 @@ import AppKit
     }
 
     private func showMenu() {
-        let missing = notOwned(episodes ?? [])
-        let missingOthers = notOwned(others.unlisted(in: episodes ?? []))
-        let available = (missing + missingOthers.filter(history.isFollowing))
-            .filter { !history.hasSeen($0) }
-            .sorted { $0.released > $1.released }
-        let unfollowed = missingOthers.filter { !history.hasSeen($0) && !history.isFollowing($0) }
-        let hasNew = available.contains(where: history.isNew)
+        let lists = lists
         item.button?.image = NSImage(
-            systemSymbolName: hasNew ? "tv.fill" : "tv",
-            accessibilityDescription: hasNew ? "Aired, new episodes" : "Aired")
+            systemSymbolName: lists.hasNew ? "tv.fill" : "tv",
+            accessibilityDescription: lists.hasNew ? "Aired, new episodes" : "Aired")
         guard !isMenuOpen else { return }
         menu.removeAllItems()
-        addRows(available)
+        addRows(lists)
+        let missing = review.gaps.count
+        if missing > 0 {
+            menu.addItem(.sectionHeader(title: "Missing"))
+            menu.addItem(withTitle: "Show \(missing) Missing…", action: #selector(reviewFiles), keyEquivalent: "").target = self
+            menu.addItem(.separator())
+        }
         if review.count > 0 {
             menu.addItem(.sectionHeader(title: "Needs Attention"))
             let title = review.count == 1 ? "Review 1 File…" : "Review \(review.count) Files…"
@@ -220,7 +209,7 @@ import AppKit
             menu.addItem(.separator())
         }
         if !others.isEmpty {
-            menu.addItem(OthersMenu.item(for: others, listing: unfollowed, row: row))
+            menu.addItem(OthersMenu.item(for: others, listing: lists.unfollowed) { row(for: $0, in: lists) })
             let followed = others.followed(in: history)
             if !followed.isEmpty {
                 menu.addItem(OthersMenu.choices(
@@ -233,10 +222,9 @@ import AppKit
         checkNow.target = self
         checkNow.subtitle = status
         menu.addItem(withTitle: "Open Feed Website", action: #selector(Website.open), keyEquivalent: "").target = website
-        let hidden = owned == nil ? [] : (missing + missingOthers).filter(history.hasSeen)
-        if !hidden.isEmpty {
+        if !lists.hidden.isEmpty {
             menu.addItem(OthersMenu.choices(
-                "Show Again", "Episodes no longer in your TV folder", hidden, named: \.title,
+                "Show Again", "Episodes you hid or deleted", lists.hidden, named: \.title,
                 action: #selector(showAgain), target: self))
         }
         menu.addItem(.separator())
@@ -249,36 +237,25 @@ import AppKit
         menu.addItem(withTitle: "Quit Aired", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
-    private func addRows(_ available: [Episode]) {
-        guard !available.isEmpty else { return }
+    private func addRows(_ lists: EpisodeLists) {
+        guard !lists.available.isEmpty else { return }
         menu.addItem(.sectionHeader(title: "Available"))
-        if owned == nil {
+        if review.owned == nil {
             let warning = menu.addItem(withTitle: "Library Not Checked", action: nil, keyEquivalent: "")
             warning.subtitle = "May include episodes you have"
         }
-        for episode in available {
-            menu.addItem(row(for: episode))
+        for episode in lists.available {
+            menu.addItem(row(for: episode, in: lists))
         }
         menu.addItem(.separator())
     }
 
-    private func row(for episode: Episode) -> NSMenuItem {
+    private func row(for episode: Episode, in lists: EpisodeLists) -> NSMenuItem {
         let row = NSMenuItem(title: episode.title, action: #selector(openEpisode), keyEquivalent: "")
         row.target = self
         row.representedObject = episode
-        row.subtitle = episode.details + note(on: episode)
+        row.subtitle = lists.details(of: episode)
         return row
-    }
-
-    private func notOwned(_ episodes: [Episode]) -> [Episode] {
-        episodes.filter { owned?.holds($0, history) != true }
-    }
-
-    private func note(on episode: Episode) -> String {
-        let followed = others.episodes.contains(episode) && history.isFollowing(episode) ? " · Followed" : ""
-        if history.isOpened(episode) { return " · Opened" + followed }
-        if !followed.isEmpty { return followed }
-        return owned?.isNewShow(episode, history) == true ? " · New show" : ""
     }
 }
 

@@ -13,12 +13,13 @@ struct ReviewView: View {
 
     @ViewBuilder private var content: some View {
         if let tidy = review.tidy {
-            if review.count == 0, review.result == nil {
+            let gaps = review.gaps
+            if review.count == 0, review.result == nil, gaps.isEmpty, review.owned != nil {
                 ContentUnavailableView(
                     "No Files to Review", systemImage: "checkmark.circle",
                     description: Text("Finished downloads appear here."))
             } else {
-                list(tidy)
+                list(tidy, gaps)
             }
         } else {
             ContentUnavailableView(
@@ -27,7 +28,7 @@ struct ReviewView: View {
         }
     }
 
-    private func list(_ tidy: Tidy) -> some View {
+    private func list(_ tidy: Tidy, _ gaps: Gaps) -> some View {
         Form {
             if let result = review.result {
                 Text(result)
@@ -56,6 +57,10 @@ struct ReviewView: View {
             }
             staying(tidy, title: "Can’t Be Filed Yet") { $0.reason != .changing }
             staying(tidy, title: "Waiting") { $0.reason == .changing }
+            if review.owned == nil {
+                Text("Missing episodes weren’t checked, because part of the TV folder can’t be read.")
+            }
+            MissingSections(gaps: gaps, review: review)
         }
         .formStyle(.grouped)
     }

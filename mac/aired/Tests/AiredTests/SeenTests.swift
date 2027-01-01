@@ -10,7 +10,10 @@ private func episode(_ title: String, torrent: String = "") throws -> Episode {
 
 private func history(_ files: [(show: String, file: String)]) throws -> History {
     var seen = Seen()
-    for (show, file) in files { seen.add(try #require(Release(file)), of: show) }
+    for (show, file) in files {
+        let release = try #require(Release(file))
+        seen.add(release.season, release.numbers, of: show)
+    }
     var history = History()
     history.remember(seen)
     return history
