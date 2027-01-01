@@ -3,10 +3,14 @@ import Observation
 
 @MainActor @Observable final class Review {
     var history = History.saved()
+    let pictures = Pictures()
     var picker: ShowPicker?
     private(set) var tidy: Tidy?
     private(set) var isFiling = false
     private(set) var result: String?
+    private(set) var lookup: String?
+    private var suggestions: Tidy.Suggestions = [:]
+    private var isSuggesting = false
 
     var count: Int { tidy.map { $0.episodes.count + $0.staying.count } ?? 0 }
 
@@ -14,10 +18,31 @@ import Observation
 
     @discardableResult func reload() async -> Bool {
         var latest: Tidy?
-        if let shows = Folders.shows { latest = try? await Tidy.plan(for: shows, history: history) }
+        if let shows = Folders.shows { latest = try? await Tidy.plan(for: shows, history: history, suggestions: suggestions) }
         guard latest != tidy else { return false }
         tidy = latest
         return true
+    }
+
+    func suggestShows() async {
+        guard !isSuggesting else { return }
+        isSuggesting = true
+        defer { isSuggesting = false }
+        await reload()
+        lookup = nil
+        let names = tidy?.newShows.sorted() ?? []
+        guard !names.isEmpty else { return }
+        lookup = "Looking for new shows on TMDB…"
+        do throws(TMDBError) {
+            for name in names {
+                let found = try await TMDB.shows(named: name)
+                suggestions[Release.fullKey(name)] = TMDB.exactMatch(for: name, in: found)
+            }
+            lookup = nil
+        } catch {
+            lookup = error.message
+        }
+        await reload()
     }
 
     func chooseShow(for file: URL) {
@@ -47,7 +72,7 @@ import Observation
         isFiling = true
         result = nil
         Task {
-            result = await Tidy.keep(copy, of: duplicate, in: shows, history: history).message
+            result = await Tidy.keep(copy, of: duplicate, in: shows, history: history, suggestions: suggestions).message
             await reload()
             isFiling = false
         }
@@ -58,7 +83,9 @@ import Observation
         isFiling = true
         result = nil
         Task {
-            let filed = await Tidy.file(moves, in: shows, history: history)
+            let filed = await Tidy.file(moves, in: shows, history: history, suggestions: suggestions)
+            history.choose(filed: moves)
+            history.save()
             result = Tidy.result(filing: moves.count, filed: filed)
             await reload()
             isFiling = false

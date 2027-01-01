@@ -4,6 +4,12 @@ struct Tidy: Equatable, Sendable {
     struct Move: Hashable, Sendable {
         let source: URL
         let destination: URL
+        var show: Show?
+        var newFolder: String?
+
+        func isSameMove(as other: Move) -> Bool {
+            source.path == other.source.path && destination.path == other.destination.path
+        }
     }
 
     enum Reason {
@@ -19,11 +25,14 @@ struct Tidy: Equatable, Sendable {
     let root: URL
     private(set) var episodes: [Move] = []
     private(set) var staying: [Stay] = []
+    private(set) var newShows: Set<String> = []
 
-    @concurrent static func plan(for shows: URL, history: History = History()) async throws -> Tidy {
+    @concurrent static func plan(
+        for shows: URL, history: History = History(), suggestions: Suggestions = [:]
+    ) async throws -> Tidy {
         let folders = try Library.folders(in: shows)
         let files = Library.files(in: shows)
-        var tidy = Tidy(root: files.first?.deletingLastPathComponent() ?? shows)
+        var tidy = Tidy(root: (files.first ?? folders.first)?.deletingLastPathComponent() ?? shows)
         var videos = files.filter(isListed).map { ($0, nil as URL?) }
         for show in folders {
             let files = Library.files(in: show).filter(isListed)
@@ -44,10 +53,20 @@ struct Tidy: Equatable, Sendable {
                 tidy.staying.append(Stay(file: file, reason: .unclearName))
                 continue
             }
-            guard let target = destination(of: video, in: show, among: folders, history) else {
+            let name = video.release.show
+            var move = destination(of: video, in: show, among: folders, history).map { Move(source: file, destination: $0) }
+            if move == nil, show == nil, Library.matches(for: name, in: folders, history).isEmpty {
+                if let found = suggestions[Release.fullKey(name)] {
+                    move = suggestion(for: video, found, among: folders, in: tidy.root)
+                } else {
+                    tidy.newShows.insert(name)
+                }
+            }
+            guard let move else {
                 tidy.staying.append(Stay(file: file, reason: .noShowFolder))
                 continue
             }
+            let target = move.destination
             if target.path.localizedCaseInsensitiveCompare(file.path) == .orderedSame { continue }
             guard video.isFinished else {
                 tidy.staying.append(Stay(file: file, reason: .changing))
@@ -59,17 +78,19 @@ struct Tidy: Equatable, Sendable {
                 guard !tidy.staying.contains(where: { $0.duplicate?.isSamePair(as: duplicate) == true }) else { continue }
                 tidy.staying.append(Stay(file: file, reason: .duplicate, duplicate: duplicate))
             } else {
-                tidy.episodes.append(Move(source: file, destination: target))
+                tidy.episodes.append(move)
             }
         }
         return tidy
     }
 
-    @concurrent static func file(_ moves: [Move], in shows: URL, history: History = History()) async -> Int {
+    @concurrent static func file(
+        _ moves: [Move], in shows: URL, history: History = History(), suggestions: Suggestions = [:]
+    ) async -> Int {
         var filed = 0
         for move in moves {
-            let current = try? await plan(for: shows, history: history).episodes
-            guard current?.contains(move) == true, (try? Library.move(move.source, to: move.destination)) != nil else { continue }
+            let current = try? await plan(for: shows, history: history, suggestions: suggestions).episodes
+            guard current?.contains(where: move.isSameMove) == true, (try? Library.move(move.source, to: move.destination)) != nil else { continue }
             filed += 1
         }
         return filed
